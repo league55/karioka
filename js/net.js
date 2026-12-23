@@ -1,16 +1,29 @@
 // Two routes between the players: a direct WebRTC channel (PeerJS) and an encrypted relay.
 // Every guest message carries its token, so the host just replies on whichever route it came from.
-import { relay } from './relay.js';
+import { relay, RELAY_URL } from './relay.js';
 
 const PREFIX = 'karioka-xmas-';
 const STALE_MS = 10000, BEAT_MS = 3000, REDIAL_MS = 15000;
 const MAX_DIALS = 2; // direct attempts before settling on the relay
 const RELAY_ONLY = new URLSearchParams(location.search).has('relay'); // for testing the fallback
-const OPTIONS = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
+const TURN_ONLY = new URLSearchParams(location.search).has('turn'); // for testing TURN
+const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 
-function peerWithRetry(id, onReady) {
+// TURN credentials come from our Worker; without them we still try a plain direct connection
+const options = fetch(RELAY_URL.replace('wss:', 'https:') + '/ice', { signal: AbortSignal.timeout(5000) })
+  .then(r => r.json())
+  .catch(() => ({ iceServers: [] }))
+  .then(({ iceServers, reason }) => {
+    if (reason) console.warn('turn:', reason);
+    // browsers block port 53, leaving it in only slows the connection down
+    const turn = iceServers.map(s => ({ ...s, urls: [s.urls].flat().filter(u => !/:53(\?|$)/.test(u)) }));
+    return { config: { iceServers: [...turn, ...STUN], iceTransportPolicy: TURN_ONLY ? 'relay' : 'all' } };
+  });
+
+async function peerWithRetry(id, onReady) {
   if (RELAY_ONLY || !window.Peer) return;
-  const peer = id ? new Peer(id, OPTIONS) : new Peer(OPTIONS);
+  const config = await options;
+  const peer = id ? new Peer(id, config) : new Peer(config);
   peer.on('open', () => onReady(peer));
   peer.on('disconnected', () => setTimeout(() => !peer.destroyed && peer.reconnect(), 1500));
   peer.on('error', e => {
