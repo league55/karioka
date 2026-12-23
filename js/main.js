@@ -3,7 +3,7 @@ import { host, join } from './net.js';
 import { newGame, apply, view } from './game.js';
 import { initTable, showTable, setOnline } from './ui.js';
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const $ = s => document.querySelector(s);
 const showStatus = net => setInterval(() => $('#diag').textContent = `${VERSION} · ${net.status()}`, 1000);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };

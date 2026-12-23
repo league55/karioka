@@ -99,8 +99,10 @@ function render(prev) {
     <div class="pile ${canDraw ? 'live' : ''} ${sel?.kind === 'stock' ? 'glow' : ''}" data-pile="stock">${back()}<small>Deck · ${v.stockCount}</small></div>
     <div class="pile ${canDraw && v.top ? 'live' : ''} ${sel?.kind === 'discard' ? 'glow' : ''}" data-pile="discard">${v.top ? card(v.top) : '<div class="card empty"></div>'}<small>Discard</small></div>`;
 
+  $('#status').className = canDraw ? 'draw' : '';
+  $('#piles').className = canDraw ? 'draw' : '';
   $('#status').textContent = v.phase !== 'play' ? '' : !myTurn() ? `${opp.name} is thinking…`
-    : !v.drawn ? 'Your turn: draw a card' : 'Your turn: play or discard';
+    : !v.drawn ? '▲ Your turn: draw a card ▲' : 'Your turn: play or discard';
 
   // confirm bar
   let bar = '';
@@ -190,6 +192,31 @@ function onClick(e) {
   if (meld && sel?.kind === 'card') { sel.meld = +meld.dataset.meld; return render(); }
 }
 
+// hit test with some slack, the table sets are small on phones
+const over = (el, e, pad = 14) => {
+  const r = el.getBoundingClientRect();
+  return e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad;
+};
+const dropAt = e => [...document.querySelectorAll('.drop-red, .drop-green')].find(t => over(t, e));
+
+function markTargets(id) {
+  if (!myTurn() || !v.drawn) return;
+  $('[data-pile=discard]').classList.add('drop-red');
+  if (!canLayOff()) return;
+  for (const t of targets(me().hand.find(c => c.id === id))) $(`[data-meld="${t.id}"]`).classList.add('drop-green');
+}
+
+function drop(target, id, el) {
+  const meld = target.dataset.meld === undefined ? undefined : +target.dataset.meld;
+  const ends = meld === undefined ? [] : targets(me().hand.find(c => c.id === id)).find(t => t.id === meld)?.ends;
+  // a joker that fits both ends: let the player choose with the buttons
+  if (ends?.length > 1) { el.style.translate = ''; sel = { kind: 'card', id, meld }; return render(); }
+  sel = null;
+  // leave the card where it was dropped so it flies from there once the state arrives
+  setTimeout(() => el.isConnected && render(), 2500);
+  send(meld === undefined ? { type: 'discard', card: id } : { type: 'layoff', card: id, meld, end: ends?.[0] });
+}
+
 function onDown(e) {
   const el = e.target.closest('#hand .card');
   if (!el || drag || e.button > 0) return;
@@ -205,13 +232,16 @@ function onMove(e) {
     const r = el.getBoundingClientRect();
     Object.assign(drag, { moved: true, gx: drag.x - r.left, gy: drag.y - r.top });
     el.classList.add('dragging');
+    markTargets(drag.id);
   }
   // find the slot under the pointer: same row first, then nearest centre
   const others = [...$('#hand').children].filter(c => c !== el);
   const slot = c => ({ x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2 });
   const box = $('#hand').getBoundingClientRect();
   const px = e.clientX - box.left - $('#hand').clientLeft, py = e.clientY - box.top - $('#hand').clientTop;
-  const nearest = others.reduce((best, c) => {
+  const hot = dropAt(e);
+  for (const t of document.querySelectorAll('.drop-red, .drop-green')) t.classList.toggle('hot', t === hot);
+  const nearest = !over($('#hand'), e, 24) ? null : others.reduce((best, c) => {
     const s = slot(c), d = Math.abs(s.x - px) + Math.abs(s.y - py) * 4;
     return !best || d < best.d ? { c, d, x: s.x } : best;
   }, null);
@@ -232,8 +262,11 @@ function onMove(e) {
 function onUp(e) {
   if (!drag || e.pointerId !== drag.pointer) return;
   const { el, id, moved } = drag;
+  const target = moved && e.type === 'pointerup' && dropAt(e);
+  for (const t of document.querySelectorAll('.drop-red, .drop-green')) t.classList.remove('drop-red', 'drop-green', 'hot');
   const before = rects();
   drag = null;
+  if (target) return drop(target, id, el);
   if (moved) {
     order = [...$('#hand').children].map(c => +c.dataset.cid);
     localStorage.setItem(orderKey, JSON.stringify(order));
