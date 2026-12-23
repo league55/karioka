@@ -83,3 +83,7 @@ td,th{padding:3px 6px;border-bottom:1px dashed #0003}
 .pile.drop-red.hot .card{box-shadow:0 0 0 5px #ff5a52,0 0 30px 14px #ff5a52cc;transform:scale(1.18)}
 .meld.drop-green{border-color:#6fe08a;box-shadow:0 0 14px 3px #6fe08a88}
 .meld.drop-green.hot{background:#6fe08a44;box-shadow:0 0 28px 10px #6fe08acc;scale:1.12}
+.pile.live{touch-action:none;cursor:grab}
+.card.ghost{position:fixed;z-index:40;pointer-events:none;scale:1.12;box-shadow:0 14px 26px #0008}
+#hand.drop-gold{border-color:var(--gold);box-shadow:0 0 14px 3px #ffd76a88}
+#hand.drop-gold.hot{box-shadow:0 0 30px 10px #ffd76acc}

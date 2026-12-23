@@ -8,6 +8,7 @@ const label = c => c.r ? RANK(c.r) + SYM[c.s] : 'Joker';
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 let v = null, send, orderKey, order = [], sel = null, drag = null;
+let drawn = null, dragged = false; // pending drag-draw; swallow the click after a drag
 
 export function initTable(code, role, sender) {
   send = sender;
@@ -41,7 +42,8 @@ const myTurn = () => v.phase === 'play' && v.turn === v.you;
 const hand = () => {
   const byId = new Map(me().hand.map(c => [c.id, c]));
   order = order.filter(id => byId.has(id));
-  for (const id of byId.keys()) if (!order.includes(id)) order.push(id);
+  const added = [...byId.keys()].filter(id => !order.includes(id));
+  order.splice(drawn?.index ?? order.length, 0, ...added);
   localStorage.setItem(orderKey, JSON.stringify(order));
   return order.map(id => byId.get(id));
 };
@@ -77,6 +79,8 @@ function flip(before, origin) {
 
 function render(prev) {
   const before = rects();
+  const arrived = drawn && me().hand.length > drawn.count ? drawn : null;
+  if (arrived) for (const c of me().hand) if (!order.includes(c.id)) before.delete(String(c.id));
   const opp = v.players[1 - v.you], mine = hand();
   const groups = me().downAt === null ? findDown(mine, v.round) : null;
   const downIds = new Set(sel?.kind === 'down' && groups ? groups.flatMap(g => g.cards.map(c => c.id)) : []);
@@ -131,10 +135,12 @@ function render(prev) {
   const newRound = !prev || prev.round !== v.round;
   flip(before, e => {
     if (!prev) return null;
+    if (arrived && e.closest('#hand')) return arrived.from;
     if (newRound) return pileRect('stock');
     if (e.closest('#hand')) return pileRect(prev.top && prev.top.id !== v.top?.id ? 'discard' : 'stock');
     return $('#opp .fan').getBoundingClientRect();
   });
+  if (arrived) endDraw();
 }
 
 // overlap cards so the hand fits in at most two rows
@@ -165,8 +171,49 @@ function renderOverlay(total) {
       : me().ready ? '<p>Waiting for your partner…</p>' : '<button class="btn red" data-act="next">Next round</button>'}</div>`;
 }
 
+function endDraw() {
+  drawn?.ghost.remove();
+  drawn = null;
+}
+
+function movePile(e) {
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    const ghost = drag.el.querySelector('.card').cloneNode(true);
+    ghost.removeAttribute('data-cid');
+    ghost.classList.add('ghost');
+    document.body.append(ghost);
+    Object.assign(drag, { moved: true, ghost });
+    sel = null;
+    $('#hand').classList.add('drop-gold');
+  }
+  drag.ghost.style.left = `${e.clientX - drag.ghost.offsetWidth / 2}px`;
+  drag.ghost.style.top = `${e.clientY - drag.ghost.offsetHeight / 2}px`;
+  $('#hand').classList.toggle('hot', over($('#hand'), e, 24));
+}
+
+function dropPile(e) {
+  const { pile, moved, ghost } = drag;
+  drag = null;
+  if (!moved) return; // a tap: the click handler selects the pile
+  dragged = true;
+  setTimeout(() => dragged = false);
+  const hit = e.type === 'pointerup' && over($('#hand'), e, 24);
+  $('#hand').classList.remove('drop-gold', 'hot');
+  if (!hit || !myTurn() || v.drawn) { ghost.remove(); return render(); }
+  // slot = number of cards before the pointer, row by row
+  const index = [...$('#hand').children].filter(c => {
+    const r = c.getBoundingClientRect();
+    return r.bottom < e.clientY || (r.top <= e.clientY && r.left + r.width / 2 < e.clientX);
+  }).length;
+  drawn = { index, count: me().hand.length, from: ghost.getBoundingClientRect(), ghost };
+  const mine = drawn;
+  setTimeout(() => drawn === mine && endDraw(), 3000);
+  send({ type: 'draw', from: pile });
+}
+
 function onClick(e) {
-  if (!v) return;
+  if (!v || dragged) return;
   const act = e.target.closest('[data-act]');
   if (act) {
     const a = act.dataset.act;
@@ -218,6 +265,11 @@ function drop(target, id, el) {
 }
 
 function onDown(e) {
+  const pile = e.target.closest('[data-pile].live');
+  if (pile && !drag && !(e.button > 0)) {
+    drag = { pile: pile.dataset.pile, el: pile, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false };
+    return pile.setPointerCapture(e.pointerId);
+  }
   const el = e.target.closest('#hand .card');
   if (!el || drag || e.button > 0) return;
   drag = { el, id: +el.dataset.cid, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false };
@@ -226,6 +278,7 @@ function onDown(e) {
 
 function onMove(e) {
   if (!drag || e.pointerId !== drag.pointer) return;
+  if (drag.pile) return movePile(e);
   const { el } = drag;
   if (!drag.moved) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
@@ -261,6 +314,7 @@ function onMove(e) {
 
 function onUp(e) {
   if (!drag || e.pointerId !== drag.pointer) return;
+  if (drag.pile) return dropPile(e);
   const { el, id, moved } = drag;
   const target = moved && e.type === 'pointerup' && dropAt(e);
   for (const t of document.querySelectorAll('.drop-red, .drop-green')) t.classList.remove('drop-red', 'drop-green', 'hot');
