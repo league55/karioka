@@ -94,3 +94,10 @@
 @keyframes g-escape-glow{50%{box-shadow:0 0 14px 4px #d8a84a99}}
 @keyframes g-escape-shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 @media(prefers-reduced-motion:reduce){.g-escape *{animation:none!important;transition:none!important}}
+
+/* wide screens: story and buttons on the left, the puzzle on the right, so a room fits without scrolling */
+@media (min-width:860px) and (orientation:landscape){
+  .g-escape .card:has(.play){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:22px;align-items:start;align-content:start;width:100%;max-width:960px}
+  .g-escape .card:has(.play)>*{grid-column:1}
+  .g-escape .card>.play{grid-column:2;grid-row:1 / span 5;align-self:center;width:100%}
+}

@@ -2,7 +2,7 @@
 import { GAMES } from './games.js';
 
 // bump with every release so browsers don't serve a stale game (also in index.html and main.js)
-const V = '3';
+const V = '4';
 const cache = {};
 /** Loads games/<id>/game.js, or null while the game does not exist yet. */
 export const logic = id => id ? cache[id] ||= import(`../games/${id}/game.js?v=${V}`).catch(e => (console.warn(id, e), delete cache[id], null)) : null;
