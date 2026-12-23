@@ -76,13 +76,14 @@
 @keyframes hw-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 
 .g-words .board,.g-words .side{display:flex;flex-direction:column;gap:10px;min-width:0}
-/* wide screens: whole board on the left, clue box and history beside it */
+/* wide screens: a landscape board across the window, clue box and history beside it */
 @media (min-width:860px) and (orientation:landscape){
-  .g-words .hw{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:start;max-width:none;gap:12px}
+  #app:has(.g-words){max-width:1400px}
+  .g-words .hw{display:grid;grid-template-columns:minmax(0,1fr) 270px;align-items:start;max-width:none;gap:12px}
   .g-words .top h2{font-size:1.6rem}
   .g-words .candle{height:24px;width:11px}
-  .g-words .grid{grid-auto-rows:clamp(54px,calc((100dvh - 310px) / 5),124px)}
-  .g-words .card{aspect-ratio:auto}
+  .g-words .grid{grid-auto-rows:clamp(54px,calc((100dvh - 310px) / 5),120px)}
+  .g-words .card{aspect-ratio:auto;font-size:clamp(14px,1.8cqw,22px)}
   .g-words .side{max-height:calc(100dvh - 110px);overflow-y:auto;padding:2px}
   .g-words .dock{width:100%}
 }
