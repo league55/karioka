@@ -1,0 +1,246 @@
+// Table rendering: FLIP animations, drag-to-reorder, select-then-confirm moves.
+import { ROUNDS, findDown, layOff } from './rules.js';
+
+const $ = s => document.querySelector(s);
+const SYM = { S: '♠', H: '♥', D: '♦', C: '♣', J: '★' };
+const RANK = r => ({ 0: 'JOKER', 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || r;
+const label = c => c.r ? RANK(c.r) + SYM[c.s] : 'Joker';
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+let v = null, send, orderKey, order = [], sel = null, drag = null;
+
+export function initTable(code, role, sender) {
+  send = sender;
+  orderKey = `k-order-${role}-${code}`;
+  order = JSON.parse(localStorage.getItem(orderKey) || '[]');
+  document.addEventListener('pointerdown', onDown);
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+  document.addEventListener('click', onClick);
+  addEventListener('resize', () => v && render());
+}
+
+export function setOnline(on) {
+  $('#net').className = on ? 'on' : '';
+  $('#net').title = on ? 'Connected' : 'Reconnecting…';
+  $('#offline').hidden = on || !v;
+}
+
+export function showTable(next) {
+  if (v && next.v !== v.v) sel = null;
+  const prev = v;
+  v = next;
+  $('#lobby').hidden = true;
+  $('#table').hidden = false;
+  if (!drag) render(prev);
+}
+
+const me = () => v.players[v.you];
+const myTurn = () => v.phase === 'play' && v.turn === v.you;
+const hand = () => {
+  const byId = new Map(me().hand.map(c => [c.id, c]));
+  order = order.filter(id => byId.has(id));
+  for (const id of byId.keys()) if (!order.includes(id)) order.push(id);
+  localStorage.setItem(orderKey, JSON.stringify(order));
+  return order.map(id => byId.get(id));
+};
+
+function card(c, cls = '') {
+  const red = c.s === 'H' || c.s === 'D';
+  return `<div class="card ${red ? 'red' : ''} ${c.r ? '' : 'joker'} ${cls}" data-cid="${c.id}" aria-label="${label(c)}">
+    <span class="corner">${c.r ? RANK(c.r) : '★'}<i>${SYM[c.s]}</i></span>
+    <span class="pip">${c.r ? SYM[c.s] : '🎄'}</span></div>`;
+}
+const back = (cls = '', attrs = '') => `<div class="card back ${cls}" ${attrs}></div>`;
+
+const targets = c => v.melds.flatMap(m => {
+  const low = layOff(m, c, 'low'), high = layOff(m, c, 'high');
+  return low || high ? [{ id: m.id, ends: m.type === 'E' && low && high ? ['low', 'high'] : [undefined] }] : [];
+});
+const canLayOff = () => myTurn() && v.drawn && me().downAt !== null && me().downAt < v.turnNo;
+
+const rects = () => new Map([...document.querySelectorAll('[data-cid]')].map(e => [e.dataset.cid, e.getBoundingClientRect()]));
+
+function flip(before, origin) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const e of document.querySelectorAll('[data-cid]')) {
+    if (drag?.el === e) continue;
+    const a = before.get(e.dataset.cid) || origin?.(e);
+    if (!a) continue;
+    const b = e.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) + Math.abs(dy) < 2) continue;
+    e.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+
+function render(prev) {
+  const before = rects();
+  const opp = v.players[1 - v.you], mine = hand();
+  const groups = me().downAt === null ? findDown(mine, v.round) : null;
+  const downIds = new Set(sel?.kind === 'down' && groups ? groups.flatMap(g => g.cards.map(c => c.id)) : []);
+  const selected = sel?.kind === 'card' ? mine.find(c => c.id === sel.id) : null;
+  const open = selected && canLayOff() ? targets(selected) : [];
+
+  $('#round').textContent = `Round ${v.round + 1}/${ROUNDS.length} · ${ROUNDS[v.round].name}`;
+  const total = p => p.scores.reduce((a, b) => a + b, 0);
+  $('#scores').textContent = v.players.map(p => `${p.name} ${total(p)}`).join('  ·  ');
+
+  $('#opp').innerHTML = `<div class="who">${esc(opp.name)} · ${opp.count} cards${opp.downAt !== null ? ' · down ✓' : ''}</div>
+    <div class="fan">${Array.from({ length: opp.count }, () => back('mini')).join('')}</div>`;
+
+  $('#melds').innerHTML = v.melds.map(m => `<div class="meld ${open.some(t => t.id === m.id) ? 'target' : ''} ${sel?.meld === m.id ? 'chosen' : ''}" data-meld="${m.id}">
+      <div class="who">${esc(v.players[m.owner].name)}</div><div class="row">${m.cards.map(c => card(c)).join('')}</div></div>`).join('')
+    || '<p class="hint">Nobody has gone down yet</p>';
+
+  const canDraw = myTurn() && !v.drawn;
+  $('#piles').innerHTML = `
+    <div class="pile ${canDraw ? 'live' : ''} ${sel?.kind === 'stock' ? 'glow' : ''}" data-pile="stock">${back()}<small>Deck · ${v.stockCount}</small></div>
+    <div class="pile ${canDraw && v.top ? 'live' : ''} ${sel?.kind === 'discard' ? 'glow' : ''}" data-pile="discard">${v.top ? card(v.top) : '<div class="card empty"></div>'}<small>Discard</small></div>`;
+
+  $('#status').textContent = v.phase !== 'play' ? '' : !myTurn() ? `${opp.name} is thinking…`
+    : !v.drawn ? 'Your turn: draw a card' : 'Your turn: play or discard';
+
+  // confirm bar
+  let bar = '';
+  const ok = (text, data = '') => `<button class="btn green" data-act="confirm" ${data}>${text}</button>`;
+  if (sel?.kind === 'stock') bar = ok('Draw from deck');
+  if (sel?.kind === 'discard') bar = ok(`Take ${label(v.top)}`);
+  if (sel?.kind === 'down') bar = ok('Lay them down');
+  if (selected && myTurn() && v.drawn) {
+    const t = open.find(t => t.id === sel.meld);
+    if (t) bar = t.ends.map(end => ok(`Add ${label(selected)}${end ? (end === 'low' ? ' at start' : ' at end') : ''}`, `data-end="${end || ''}"`)).join('');
+    else bar = ok(`Discard ${label(selected)}`) + (open.length ? '<span class="hint">or tap a glowing set</span>' : '');
+  }
+  if (bar) bar += '<button class="btn" data-act="cancel">Cancel</button>';
+  if (groups && sel?.kind !== 'down' && v.phase === 'play') {
+    const ready = myTurn() && v.drawn;
+    bar += `<button class="btn red pulse" data-act="down" ${ready ? '' : 'disabled'}>Go down!${ready ? '' : ' (after you draw)'}</button>`;
+  }
+  $('#bar').innerHTML = bar;
+
+  const el = $('#hand');
+  el.innerHTML = mine.map(c => card(c, `${sel?.kind === 'card' && sel.id === c.id ? 'glow' : ''} ${downIds.has(c.id) ? 'glow' : ''}`)).join('');
+  fitHand();
+
+  renderOverlay(total);
+  const pileRect = k => $(`[data-pile="${k}"] .card`)?.getBoundingClientRect();
+  const newRound = !prev || prev.round !== v.round;
+  flip(before, e => {
+    if (!prev) return null;
+    if (newRound) return pileRect('stock');
+    if (e.closest('#hand')) return pileRect(prev.top && prev.top.id !== v.top?.id ? 'discard' : 'stock');
+    return $('#opp .fan').getBoundingClientRect();
+  });
+}
+
+// overlap cards so the hand fits in at most two rows
+function fitHand() {
+  const el = $('#hand'), first = el.firstElementChild;
+  if (!first) return;
+  el.style.maxWidth = '';
+  const w = first.offsetWidth, n = el.children.length, room = el.clientWidth - 16;
+  const twoRows = room < 560 && n > 6;
+  const perRow = twoRows ? Math.ceil(n / 2) : n;
+  const step = Math.min(w + 6, (room - w) / Math.max(1, perRow - 1));
+  el.style.setProperty('--overlap', `${step - w}px`);
+  el.style.maxWidth = twoRows ? `${step * perRow + 22}px` : '';
+}
+
+function renderOverlay(total) {
+  const o = $('#overlay');
+  o.hidden = v.phase === 'play';
+  if (o.hidden) return;
+  const over = v.phase === 'over';
+  const [a, b] = v.players.map(total);
+  const title = over ? (a === b ? 'A perfect tie!' : `${v.players[a < b ? 0 : 1].name} wins! 🎄`) : `${v.players[v.winner].name} takes the round ❄️`;
+  o.innerHTML = `<div class="panel"><h2>${esc(title)}</h2>
+    <table><tr><th>Round</th>${v.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>
+    ${v.players[0].scores.map((_, i) => `<tr><td>${ROUNDS[i].name}</td>${v.players.map(p => `<td>${p.scores[i]}</td>`).join('')}</tr>`).join('')}
+    <tr class="sum"><td>Total</td><td>${a}</td><td>${b}</td></tr></table>
+    ${over ? '<button class="btn red" data-act="rematch">Play again</button>'
+      : me().ready ? '<p>Waiting for your partner…</p>' : '<button class="btn red" data-act="next">Next round</button>'}</div>`;
+}
+
+function onClick(e) {
+  if (!v) return;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const a = act.dataset.act;
+    if (a === 'cancel') sel = null;
+    else if (a === 'down') sel = { kind: 'down' };
+    else if (a === 'next' || a === 'rematch') send({ type: a });
+    else if (a === 'sort-suit' || a === 'sort-rank') {
+      const key = c => !c.r ? 999 : a === 'sort-suit' ? 'SHCD'.indexOf(c.s) * 20 + c.r : c.r * 10 + 'SHCD'.indexOf(c.s);
+      order = [...me().hand].sort((x, y) => key(x) - key(y)).map(c => c.id);
+    } else if (a === 'confirm') {
+      const s = sel;
+      sel = null;
+      if (s.kind === 'stock' || s.kind === 'discard') send({ type: 'draw', from: s.kind });
+      else if (s.kind === 'down') send({ type: 'goDown' });
+      else if (s.meld !== undefined) send({ type: 'layoff', card: s.id, meld: s.meld, end: act.dataset.end || undefined });
+      else send({ type: 'discard', card: s.id });
+    }
+    return render();
+  }
+  const pile = e.target.closest('[data-pile].live');
+  if (pile) { sel = sel?.kind === pile.dataset.pile ? null : { kind: pile.dataset.pile }; return render(); }
+  const meld = e.target.closest('.meld.target');
+  if (meld && sel?.kind === 'card') { sel.meld = +meld.dataset.meld; return render(); }
+}
+
+function onDown(e) {
+  const el = e.target.closest('#hand .card');
+  if (!el || drag || e.button > 0) return;
+  drag = { el, id: +el.dataset.cid, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false };
+  el.setPointerCapture(e.pointerId);
+}
+
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const { el } = drag;
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    const r = el.getBoundingClientRect();
+    Object.assign(drag, { moved: true, gx: drag.x - r.left, gy: drag.y - r.top });
+    el.classList.add('dragging');
+  }
+  // find the slot under the pointer: same row first, then nearest centre
+  const others = [...$('#hand').children].filter(c => c !== el);
+  const slot = c => ({ x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2 });
+  const box = $('#hand').getBoundingClientRect();
+  const px = e.clientX - box.left - $('#hand').clientLeft, py = e.clientY - box.top - $('#hand').clientTop;
+  const nearest = others.reduce((best, c) => {
+    const s = slot(c), d = Math.abs(s.x - px) + Math.abs(s.y - py) * 4;
+    return !best || d < best.d ? { c, d, x: s.x } : best;
+  }, null);
+  if (nearest) {
+    const ref = px < nearest.x ? nearest.c : nearest.c.nextElementSibling;
+    if (ref !== el && el.nextElementSibling !== ref) {
+      const before = rects();
+      $('#hand').insertBefore(el, ref);
+      el.setPointerCapture(drag.pointer);
+      flip(before);
+    }
+  }
+  el.style.translate = 'none';
+  const home = el.getBoundingClientRect();
+  el.style.translate = `${e.clientX - drag.gx - home.left}px ${e.clientY - drag.gy - home.top}px`;
+}
+
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const { el, id, moved } = drag;
+  const before = rects();
+  drag = null;
+  if (moved) {
+    order = [...$('#hand').children].map(c => +c.dataset.cid);
+    localStorage.setItem(orderKey, JSON.stringify(order));
+  } else if (e.type === 'pointerup') {
+    sel = sel?.kind === 'card' && sel.id === id ? null : { kind: 'card', id };
+  }
+  el.style.translate = '';
+  render();
+  if (moved) flip(before);
+}
