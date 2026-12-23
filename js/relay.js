@@ -21,9 +21,15 @@ export async function relay(code, side, onMessage, base = RELAY_URL) {
     if (closed) return;
     const socket = ws = new WebSocket(`${base}/${room}?side=${side}`);
     socket.binaryType = 'arraybuffer';
-    const ping = setInterval(() => socket.readyState === 1 && socket.send('ping'), 30000);
-    socket.onmessage = e => { if (typeof e.data !== 'string') queue = queue.then(() => receive(e.data)); };
-    socket.onclose = () => { clearInterval(ping); setTimeout(connect, 2000); };
+    let heard = Date.now();
+    const retry = () => { clearInterval(ping); socket.onclose = null; socket.close(); setTimeout(connect, 2000); };
+    const ping = setInterval(() => {
+      if (closed) return clearInterval(ping);
+      if (Date.now() - heard > 25000) retry();
+      else if (socket.readyState === 1) socket.send('ping');
+    }, 8000);
+    socket.onmessage = e => { heard = Date.now(); if (typeof e.data !== 'string') queue = queue.then(() => receive(e.data)); };
+    socket.onclose = retry;
   })();
 
   return {

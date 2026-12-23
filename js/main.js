@@ -1,9 +1,10 @@
 // Lobby, connection roles, persistence. URL: #h=CODE (host) or #j=CODE (guest).
-import { host, join } from './net.js';
+import { host, join, options } from './net.js';
+import { initVideo } from './video.js';
 import { newGame, apply, view } from './game.js';
 import { initTable, showTable, setOnline } from './ui.js';
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const $ = s => document.querySelector(s);
 const showStatus = net => setInterval(() => $('#diag').textContent = `${VERSION} · ${net.status()}`, 1000);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -35,7 +36,7 @@ function askName(button, then) {
 function startHost(name) {
   const key = 'k-host-' + code;
   const s = load(key) || { name, token: null, game: null };
-  let net;
+  let net, video;
   const publish = () => {
     save(key, s);
     if (!s.game) return;
@@ -46,6 +47,7 @@ function startHost(name) {
   initTable(code, 'h', a => act(0, a));
   net = host(code, {
     onStatus: setOnline,
+    onRtc: d => video.receive(d),
     onHello: (m, reply) => {
       if (s.token && s.token !== m.token) { reply({ t: 'full' }); return false; }
       s.token = m.token;
@@ -58,6 +60,7 @@ function startHost(name) {
     // a state message can get lost on the relay: resend when the guest is behind
     onPing: v => s.game && v !== s.game.v && net.send({ t: 'state', s: view(s.game, 1) }),
   });
+  video = initVideo({ offerer: true, config: options, send: d => net.signal(d), partner: () => s.game?.players[1].name || 'your partner' });
   showStatus(net);
   if (s.game) publish();
   else {
@@ -73,15 +76,17 @@ function startGuest(name) {
   const token = localStorage.getItem(key) || rand(16);
   localStorage.setItem(key, token);
   lobby('Knocking on the door…', '<p>Connecting to your partner. Their tab must be open.</p>');
-  let net;
-  initTable(code, 'j', a => net.send({ t: 'act', a }));
+  let net, video, partner = 'your partner';
+  initTable(code, 'j', a => net.send(a));
   net = join(code, { name, token }, {
     onStatus: setOnline,
     onMessage: m => {
-      if (m.t === 'state') showTable(m.s);
+      if (m.t === 'state') { partner = m.s.players[0].name; showTable(m.s); }
+      if (m.t === 'rtc') video.receive(m.d);
       if (m.t === 'full') lobby('Table is taken', '<p>This game already has two players.</p>');
     },
   });
+  video = initVideo({ offerer: false, config: options, send: d => net.signal(d), partner: () => partner });
   showStatus(net);
 }
 
