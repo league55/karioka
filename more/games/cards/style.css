@@ -1,0 +1,1279 @@
+/* games/cards/style.css — every selector is scoped under .g-cards. */
+
+.g-cards {
+  --gc-paper: #fffaf0;
+  --gc-deep: #0d1f17;
+  position: relative;
+  width: 100%;
+  color: var(--cream);
+  font-family: Fraunces, Georgia, serif;
+  text-align: left;
+}
+
+.g-cards button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---------- scene ---------- */
+
+.g-cards .gc-scene {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 4px 2px 22px;
+  background: radial-gradient(70% 46% at 50% 38%, #d8a84a14, transparent 72%);
+  border-radius: 24px;
+}
+
+/* ---------- top bar ---------- */
+
+.g-cards .gc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  min-height: 40px;
+  padding: 0 2px;
+}
+
+.g-cards .gc-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.g-cards .gc-who-ico {
+  font-size: 1rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px #00000080);
+}
+
+.g-cards .gc-who.is-you .gc-who-ico {
+  animation: gc-flicker 2.6s ease-in-out infinite;
+}
+
+.g-cards .gc-who-text {
+  max-width: 50vw;
+  overflow: hidden;
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--cream);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .9;
+}
+
+.g-cards .gc-who.is-you .gc-who-text {
+  color: var(--gold);
+  opacity: 1;
+}
+
+.g-cards .gc-tabs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1.5px solid #d8a84a80;
+  border-radius: 999px;
+  background: #0b1c15c4;
+  box-shadow: inset 0 1px 4px #00000066;
+}
+
+.g-cards .gc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream);
+  font: 700 .84rem/1 Fraunces, Georgia, serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+
+.g-cards .gc-tab:hover {
+  background: #ffffff16;
+}
+
+.g-cards .gc-tab[aria-selected="true"] {
+  background: var(--cream);
+  color: var(--cran);
+  box-shadow: 0 2px 0 #00000040;
+}
+
+.g-cards .gc-tab-star {
+  color: var(--gold);
+  font-size: .8rem;
+  line-height: 1;
+}
+
+.g-cards .gc-tab[aria-selected="true"] .gc-tab-star {
+  color: var(--cran);
+}
+
+.g-cards .gc-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--cran);
+  color: var(--cream);
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.g-cards .gc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.g-cards .gc-deck,
+.g-cards .gc-saved {
+  width: 100%;
+}
+
+/* ---------- ready phase ---------- */
+
+.g-cards .gc-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 2px 0;
+  text-align: center;
+  animation: gc-fade .3s ease-out both;
+}
+
+.g-cards .gc-kicker {
+  margin: 0;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+
+.g-cards .gc-title {
+  margin: 0;
+  font-family: 'Mountains of Christmas', Fraunces, serif;
+  font-size: clamp(2.1rem, 9vw, 3.1rem);
+  font-weight: 700;
+  line-height: .95;
+  color: var(--cream);
+  text-shadow: 0 3px 0 #00000045;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.g-cards .gc-sub {
+  max-width: 40ch;
+  margin: 0;
+  font-size: .93rem;
+  line-height: 1.45;
+  color: #f8f0dddd;
+  text-wrap: pretty;
+}
+
+.g-cards .gc-cats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 640px;
+  margin-top: 2px;
+}
+
+.g-cards .gc-cat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 90px;
+  padding: 10px 7px 9px;
+  border: 2px solid #d8a84a99;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--gc-paper) 0%, var(--linen) 100%);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #00000042, 0 10px 20px #00000030;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
+}
+
+.g-cards .gc-cat:hover:not(:disabled) {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+}
+
+.g-cards .gc-cat:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+
+.g-cards .gc-cat[aria-pressed="true"] {
+  border-color: var(--cran);
+  background: linear-gradient(180deg, #fffdf7 0%, #f6e6c4 100%);
+  box-shadow: 0 0 0 3px var(--gold), 0 5px 0 #00000042, 0 12px 24px #0000003d;
+  transform: translateY(-2px);
+}
+
+.g-cards .gc-cat:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.g-cards .gc-cat-ico {
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.g-cards .gc-cat-name {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--cran);
+}
+
+.g-cards .gc-cat[data-cat="knowme"] .gc-cat-name {
+  font-size: .9rem;
+  line-height: 1.08;
+}
+
+.g-cards .gc-cat-tag {
+  font-size: .72rem;
+  line-height: 1.2;
+  color: #2b2a24b8;
+}
+
+.g-cards .gc-cat-check {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cran);
+  color: var(--cream);
+  font: 700 .74rem/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 1px 3px #00000066;
+  opacity: 0;
+  transform: scale(.5);
+  transition: opacity .16s ease, transform .18s cubic-bezier(.2, .9, .3, 1.3);
+}
+
+.g-cards .gc-cat[aria-pressed="true"] .gc-cat-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.g-cards .gc-draw-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.g-cards .gc-mini-deck {
+  position: relative;
+  flex: 0 0 auto;
+  width: 54px;
+  height: 72px;
+}
+
+.g-cards .gc-mini-deck i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: linear-gradient(150deg, #2e5241 0%, #132a1f 100%);
+  box-shadow: 0 3px 7px #00000070;
+}
+
+.g-cards .gc-mini-deck i::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed #f8f0dd88;
+  border-radius: 5px;
+}
+
+.g-cards .gc-mini-deck i:nth-child(1) {
+  transform: rotate(-7deg) translate(-3px, 2px);
+}
+
+.g-cards .gc-mini-deck i:nth-child(2) {
+  transform: rotate(4deg) translate(3px, 1px);
+}
+
+.g-cards .gc-mini-deck i:nth-child(3) {
+  transform: rotate(-1deg);
+}
+
+.g-cards .gc-mini-deck i:nth-child(3)::before {
+  content: '✦';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.g-cards .gc-mini-deck-bob {
+  animation: gc-bob 2.4s ease-in-out infinite;
+}
+
+.g-cards .gc-draw {
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 12px 26px;
+  font-size: 1.04rem;
+  box-shadow: 0 4px 0 #61151a, 0 10px 22px #00000059;
+  transition: transform .12s ease, filter .2s ease, opacity .2s ease;
+}
+
+.g-cards .gc-draw:hover:not(.is-busy) {
+  filter: brightness(1.08);
+}
+
+.g-cards .gc-draw.is-busy {
+  cursor: default;
+  opacity: .72;
+}
+
+.g-cards .gc-remain {
+  margin: 0;
+  font-size: .78rem;
+  letter-spacing: .02em;
+  color: #f8f0ddb8;
+}
+
+.g-cards .gc-ready-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0 6px;
+}
+
+.g-cards .gc-wait-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 34ch;
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.4;
+  color: #f8f0dddd;
+  text-align: center;
+}
+
+.g-cards .gc-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.g-cards .gc-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: gc-dot 1.2s ease-in-out infinite;
+}
+
+.g-cards .gc-dots i:nth-child(2) {
+  animation-delay: .15s;
+}
+
+.g-cards .gc-dots i:nth-child(3) {
+  animation-delay: .3s;
+}
+
+/* ---------- open phase ---------- */
+
+.g-cards .gc-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 2px 2px 0;
+}
+
+.g-cards .gc-open-head {
+  margin: 0;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.g-cards .gc-card-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  perspective: 1200px;
+}
+
+.g-cards .gc-card {
+  position: relative;
+  width: min(100%, 400px);
+  height: clamp(340px, 48vh, 400px);
+  border-radius: 24px;
+  outline: none;
+  perspective: 1400px;
+}
+
+.g-cards .gc-card:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 6px;
+}
+
+.g-cards .gc-card.is-dealing {
+  animation: gc-deal .52s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+.g-cards .gc-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: rotateY(0deg);
+  transform-style: preserve-3d;
+  transition: transform .68s cubic-bezier(.22, .72, .22, 1);
+  will-change: transform;
+}
+
+.g-cards .gc-card.is-up .gc-card-inner {
+  transform: rotateY(180deg);
+}
+
+.g-cards .gc-card.gc-no-flip .gc-card-inner {
+  transition: none !important;
+}
+
+.g-cards .gc-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 24px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* decorative underside, visible for a heartbeat before the flip */
+.g-cards .gc-face-back {
+  gap: 12px;
+  color: var(--gold);
+  background:
+    radial-gradient(circle at 50% 42%, #d8a84a2b 0%, transparent 58%),
+    repeating-linear-gradient(45deg, #ffffff0a 0 1px, transparent 1px 16px),
+    linear-gradient(150deg, #31594a 0%, #1b392c 48%, #122a1f 100%);
+  border: 3px solid var(--gold);
+  box-shadow: inset 0 0 0 5px #142c21, 0 16px 36px #00000075;
+  transform: rotateY(0deg);
+}
+
+.g-cards .gc-face-back::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1.5px dashed #f8f0dd59;
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.g-cards .gc-back-art {
+  width: 46%;
+  max-width: 158px;
+  height: auto;
+  filter: drop-shadow(0 2px 3px #00000059);
+}
+
+.g-cards .gc-back-word {
+  font-family: 'Mountains of Christmas', Fraunces, serif;
+  font-size: 1.2rem;
+  line-height: 1;
+  letter-spacing: .04em;
+  color: #f8f0ddd9;
+}
+
+/* the question side */
+.g-cards .gc-face-front {
+  gap: 14px;
+  padding: 30px 26px 26px;
+  color: var(--ink);
+  text-align: center;
+  background:
+    radial-gradient(circle at 22% 8%, #ffffff 0%, transparent 42%),
+    repeating-linear-gradient(0deg, #0000 0 24px, #a4262c09 24px 25px),
+    var(--cream);
+  border: 3px solid var(--cran);
+  box-shadow: 0 18px 38px #00000070, 0 3px 0 #741a20;
+  transform: rotateY(180deg);
+}
+
+.g-cards .gc-face-front::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 2px dashed #d8a84aa8;
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.g-cards .gc-face-front::after {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(105deg, transparent 0%, #ffffff8c 50%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-180%) skewX(-10deg);
+}
+
+.g-cards .gc-card.is-up .gc-face-front > * {
+  animation: gc-rise .42s cubic-bezier(.2, .7, .25, 1) both;
+}
+
+.g-cards .gc-card.is-up .gc-badge {
+  animation-delay: .34s;
+}
+
+.g-cards .gc-card.is-up .gc-question {
+  animation-delay: .42s;
+}
+
+.g-cards .gc-card.is-up .gc-card-hint {
+  animation-delay: .5s;
+}
+
+.g-cards .gc-card.is-up .gc-flourish {
+  animation-delay: .58s;
+}
+
+.g-cards .gc-card.is-up .gc-face-front::after {
+  animation: gc-shine .95s ease-out .62s both;
+}
+
+.g-cards .gc-card.gc-settled .gc-face-front > * {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.g-cards .gc-card.gc-settled .gc-face-front::after {
+  display: none;
+}
+
+.g-cards .gc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--pine);
+  color: var(--cream);
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 #00000033;
+}
+
+.g-cards .gc-badge-ico {
+  font-size: .95rem;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.g-cards .gc-question {
+  max-width: 100%;
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(1.22rem, 4.7vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.34;
+  color: var(--ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.g-cards .gc-flourish {
+  margin: 0;
+  padding-left: .55em;
+  color: var(--gold);
+  font-size: .7rem;
+  line-height: 1;
+  letter-spacing: .55em;
+  user-select: none;
+}
+
+/* the guess-me rule, printed on the card when it applies */
+.g-cards .gc-card-hint {
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 11px;
+  border: 1.5px dashed #d8a84abf;
+  border-radius: 12px;
+  background: #f3e4c7;
+  color: #6d2226;
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- under the card ---------- */
+
+.g-cards .gc-open-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: center;
+}
+
+.g-cards .gc-fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 17px;
+  border: 1.5px solid #d8a84a9c;
+  border-radius: 999px;
+  background: #0b1c15c4;
+  color: var(--cream);
+  font: 700 .88rem/1.1 Fraunces, Georgia, serif;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease, transform .12s ease;
+}
+
+.g-cards .gc-fav:hover {
+  border-color: var(--gold);
+  background: var(--gc-deep);
+}
+
+.g-cards .gc-fav:active {
+  transform: translateY(1px);
+}
+
+.g-cards .gc-fav.is-saved {
+  border-color: var(--cream);
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 3px 0 #00000038;
+}
+
+.g-cards .gc-fav-ico {
+  display: inline-block;
+  color: var(--gold);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.g-cards .gc-fav.is-saved .gc-fav-ico {
+  color: var(--cran);
+}
+
+.g-cards .gc-fav.is-pop .gc-fav-ico {
+  animation: gc-pop .42s cubic-bezier(.2, .9, .3, 1.3);
+}
+
+.g-cards .gc-tip {
+  max-width: 36ch;
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.42;
+  color: #f8f0ddcc;
+  text-wrap: pretty;
+}
+
+.g-cards .gc-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+}
+
+.g-cards .gc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.g-cards .gc-pass {
+  min-height: 46px;
+  padding: 11px 22px;
+  font-size: .98rem;
+  box-shadow: 0 4px 0 #1d472d, 0 8px 18px #0000004a;
+}
+
+.g-cards .gc-skip {
+  min-height: 42px;
+  padding: 9px 15px;
+  border: 1.5px solid #f8f0dd59;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream);
+  font: 600 .85rem/1.1 Fraunces, Georgia, serif;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, opacity .2s ease;
+}
+
+.g-cards .gc-skip:hover:not(:disabled) {
+  border-color: var(--cream);
+  background: #ffffff14;
+}
+
+.g-cards .gc-skip:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.g-cards .gc-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px 13px;
+  border: 1.5px dashed #d8a84a9c;
+  border-radius: 16px;
+  background: #0b1c15d1;
+  animation: gc-rise .24s ease-out both;
+}
+
+.g-cards .gc-confirm-text {
+  max-width: 36ch;
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.4;
+  color: var(--cream);
+  text-wrap: pretty;
+}
+
+.g-cards .gc-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.g-cards .gc-keep {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1.5px solid #f8f0dd59;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream);
+  font: 600 .85rem/1.1 Fraunces, Georgia, serif;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.g-cards .gc-keep:hover {
+  border-color: var(--cream);
+  background: #ffffff14;
+}
+
+.g-cards .gc-yes {
+  min-height: 42px;
+  padding: 9px 18px;
+  font-size: .93rem;
+}
+
+.g-cards .gc-open-wait {
+  min-height: 42px;
+  padding-top: 2px;
+}
+
+/* ---------- saved view ---------- */
+
+.g-cards .gc-saved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 0;
+}
+
+.g-cards .gc-saved-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  animation: gc-fade .3s ease-out both;
+}
+
+.g-cards .gc-saved-title {
+  margin: 0;
+  font-family: 'Mountains of Christmas', Fraunces, serif;
+  font-size: clamp(2rem, 8.5vw, 2.8rem);
+  font-weight: 700;
+  line-height: .98;
+  color: var(--cream);
+  text-shadow: 0 3px 0 #00000045;
+}
+
+.g-cards .gc-saved-sub {
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.4;
+  color: #f8f0ddcc;
+}
+
+.g-cards .gc-saved-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 560px;
+}
+
+.g-cards .gc-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-cards .gc-saved-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 15px 12px;
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--gc-paper) 0%, var(--cream) 100%);
+  color: var(--ink);
+  box-shadow: 0 5px 0 #00000038, 0 10px 22px #00000033;
+}
+
+.g-cards .gc-saved-item.gc-enter {
+  animation: gc-rise .32s cubic-bezier(.2, .7, .25, 1) both;
+}
+
+.g-cards .gc-saved-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.g-cards .gc-badge.gc-badge-sm {
+  padding: 4px 10px;
+  font-size: .66rem;
+  letter-spacing: .09em;
+}
+
+.g-cards .gc-saved-star {
+  color: var(--gold);
+  font-size: .95rem;
+  line-height: 1;
+  text-shadow: 0 1px 0 #00000026;
+}
+
+.g-cards .gc-saved-q {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ink);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.g-cards .gc-saved-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.g-cards .gc-saved-ask {
+  margin-right: auto;
+  font-size: .8rem;
+  color: #2b2a24cc;
+}
+
+.g-cards .gc-remove,
+.g-cards .gc-saved-keep,
+.g-cards .gc-remove-yes {
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font: 600 .78rem/1.1 Fraunces, Georgia, serif;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.g-cards .gc-remove {
+  border: 1.5px solid #a4262c66;
+  background: transparent;
+  color: var(--cran);
+}
+
+.g-cards .gc-remove:hover {
+  border-color: var(--cran);
+  background: #a4262c14;
+}
+
+.g-cards .gc-saved-keep {
+  border: 1.5px solid #2b2a2455;
+  background: transparent;
+  color: var(--ink);
+}
+
+.g-cards .gc-saved-keep:hover {
+  background: #2b2a2412;
+}
+
+.g-cards .gc-remove-yes {
+  border: 2px solid #7a1b20;
+  background: var(--cran);
+  color: var(--cream);
+}
+
+.g-cards .gc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+  padding: 26px 22px 24px;
+}
+
+.g-cards .gc-empty-art {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 2px dashed var(--gold);
+  border-radius: 50%;
+  background: var(--linen);
+  color: var(--cran);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.g-cards .gc-empty-title {
+  margin: 0;
+  font-family: 'Mountains of Christmas', Fraunces, serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cran);
+}
+
+.g-cards .gc-empty-text {
+  max-width: 32ch;
+  margin: 0;
+  font-size: .92rem;
+  line-height: 1.45;
+  color: #2b2a24dd;
+  text-wrap: pretty;
+}
+
+.g-cards .gc-empty .btn {
+  margin-top: 4px;
+}
+
+/* ---------- footer & screen-reader live region ---------- */
+
+.g-cards .gc-foot {
+  min-height: 1.1em;
+  margin: 0;
+  font-size: .78rem;
+  letter-spacing: .02em;
+  color: #f8f0ddb8;
+  text-align: center;
+}
+
+.g-cards .gc-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- motion ---------- */
+
+@keyframes gc-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(96px) scale(.5) rotate(-8deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.025) rotate(1.4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes gc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gc-shine {
+  0% {
+    opacity: 0;
+    transform: translateX(-180%) skewX(-10deg);
+  }
+  25% {
+    opacity: .9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(330%) skewX(-10deg);
+  }
+}
+
+@keyframes gc-pop {
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  45% {
+    transform: scale(1.6) rotate(-14deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes gc-bob {
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
+
+@keyframes gc-dot {
+  0%, 100% {
+    opacity: .25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes gc-flicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: .72;
+  }
+}
+
+/* ---------- small screens ---------- */
+
+@media (max-width: 600px) {
+  .g-cards .gc-cats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 440px;
+  }
+}
+
+@media (max-width: 480px) {
+  .g-cards .gc-scene {
+    gap: 10px;
+    padding-bottom: 18px;
+  }
+
+  .g-cards .gc-ready {
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .g-cards .gc-title {
+    font-size: clamp(1.95rem, 9.6vw, 2.65rem);
+  }
+
+  .g-cards .gc-sub {
+    font-size: .87rem;
+    line-height: 1.4;
+  }
+
+  .g-cards .gc-cats {
+    gap: 8px;
+    margin-top: 1px;
+  }
+
+  .g-cards .gc-cat {
+    gap: 2px;
+    min-height: 78px;
+    padding: 8px 6px 7px;
+    border-radius: 14px;
+  }
+
+  .g-cards .gc-cat-ico {
+    font-size: 1.32rem;
+  }
+
+  .g-cards .gc-cat-name {
+    font-size: .95rem;
+  }
+
+  .g-cards .gc-cat[data-cat="knowme"] .gc-cat-name {
+    font-size: .85rem;
+  }
+
+  .g-cards .gc-cat-tag {
+    font-size: .68rem;
+  }
+
+  .g-cards .gc-cat-check {
+    top: 5px;
+    right: 6px;
+    width: 18px;
+    height: 18px;
+    font-size: .68rem;
+  }
+
+  .g-cards .gc-draw-wrap {
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .g-cards .gc-mini-deck {
+    width: 46px;
+    height: 62px;
+  }
+
+  .g-cards .gc-draw {
+    min-height: 46px;
+    margin-top: 0;
+    padding: 10px 22px;
+    font-size: 1rem;
+  }
+
+  .g-cards .gc-remain {
+    font-size: .76rem;
+  }
+
+  .g-cards .gc-face-front {
+    padding: 28px 20px 22px;
+  }
+
+  .g-cards .gc-card {
+    height: clamp(320px, 46vh, 385px);
+  }
+
+  .g-cards .gc-open {
+    gap: 9px;
+  }
+
+  .g-cards .gc-tab {
+    padding: 8px 11px;
+  }
+
+  .g-cards .gc-saved-item {
+    padding: 12px 13px 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .g-cards .gc-who-text {
+    max-width: 42vw;
+  }
+
+  .g-cards .gc-draw {
+    padding: 12px 18px;
+    font-size: .98rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-cards .gc-mini-deck-bob,
+  .g-cards .gc-dots i,
+  .g-cards .gc-who.is-you .gc-who-ico {
+    animation: none !important;
+  }
+
+  .g-cards .gc-card,
+  .g-cards .gc-card-inner {
+    animation: none !important;
+    transition: none !important;
+  }
+}

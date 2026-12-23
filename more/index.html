@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a2c">
+<title>Cottage games for two</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Mountains+of+Christmas:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<main id="lobby" hidden><div class="panel"><div class="sprig">🌿🎄🌿</div><h1 id="lobby-title">Cottage games</h1><div id="lobby-body"></div></div></main>
+<main id="app" hidden>
+  <header><span id="net"></span><strong id="title"></strong><button class="link" id="menu" hidden>All games</button><button class="link" id="restart" hidden>New round</button><button id="cam" hidden>📹 Video</button></header>
+  <div id="offline" hidden>Connection lost, reconnecting…</div>
+  <section id="stage"></section>
+</main>
+<div id="video" hidden>
+  <video id="remote" autoplay playsinline></video>
+  <video id="self" autoplay playsinline muted></video>
+  <div id="vnote"></div>
+  <div class="vbar"><button data-v="mic" title="Mute">🎤</button><button data-v="cam" title="Camera">📷</button><button data-v="end" title="Stop video">✖</button></div>
+</div>
+<div id="invite" hidden><span></span><button class="btn green" id="join">Join</button><button class="btn" id="later">Not now</button></div>
+<footer id="diag">v1</footer>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+<script>
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for (let i = 0; i < 28; i++) {
+      const f = document.createElement('i');
+      f.style.cssText = `left:${Math.random() * 100}vw;font-size:${8 + Math.random() * 10}px;animation-duration:${9 + Math.random() * 12}s;animation-delay:${-Math.random() * 20}s`;
+      f.textContent = '❄';
+      document.getElementById('snow').append(f);
+    }
+</script>
+</body>
+</html>
