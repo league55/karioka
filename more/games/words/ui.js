@@ -14,6 +14,7 @@ const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export function mount(root, { send }) {
   root.innerHTML = `
     <div class="hw">
+      <div class="board">
       <div class="top">
         <h2>Hearthside Whispers</h2>
         <div class="candles" role="img">${CANDLE.repeat(CANDLES)}</div>
@@ -22,6 +23,8 @@ export function mount(root, { send }) {
       <p class="status" aria-live="polite"></p>
       <div class="grid" role="group" aria-label="Word cards"></div>
       <p class="legend"></p>
+      </div>
+      <div class="side">
       <div class="panel dock">
         <form class="clue-form" autocomplete="off">
           <input class="word" maxlength="24" placeholder="One-word clue" aria-label="Clue word" enterkeyhint="done" autocapitalize="off" spellcheck="false">
@@ -57,6 +60,7 @@ export function mount(root, { send }) {
         <p>Every turn burns one of ${CANDLES} candles. When all are out, you may still open gifts with no new clues, but a single mistake ends the game.</p>
         <p>Please do not spell it out, gesture, or wink at cards. Faces on the video call should give nothing away.</p>
       </details>
+      </div>
     </div>`;
 
   const $ = s => root.querySelector(s);
