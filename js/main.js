@@ -53,6 +53,8 @@ function startHost(name) {
       return true;
     },
     onAction: a => act(1, a),
+    // a state message can get lost on the relay: resend when the guest is behind
+    onPing: v => s.game && v !== s.game.v && net.send({ t: 'state', s: view(s.game, 1) }),
   });
   if (s.game) publish();
   else {

@@ -7,4 +7,7 @@ Play: open the page, press **New game**, send the link to your partner. The crea
 10 rounds: the 8 standard contracts, then escala sucia (A–K, any suits) and escala real (A–K one suit, no jokers).
 Max one joker per combination. Lowest total wins. Tweak rules at the top of `js/rules.js`.
 
+Connection: direct WebRTC when the network allows, otherwise AES-encrypted messages via public MQTT brokers
+(`js/relay.js`). Add `?relay` before the `#` to force the fallback.
+
 `npm test` runs the rules tests. `python3 -m http.server` to run locally.

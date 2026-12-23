@@ -1,66 +1,91 @@
-// WebRTC data channel via PeerJS. The broker only introduces the two browsers.
-const PREFIX = 'karioka-xmas-';
-const STALE_MS = 10000, BEAT_MS = 3000;
+// Two routes between the players: a direct WebRTC channel (PeerJS) and an encrypted relay.
+// Every guest message carries its token, so the host just replies on whichever route it came from.
+import { relay } from './relay.js';
 
-function peerWithRetry(id, onReady, onStatus) {
-  const peer = id ? new Peer(id) : new Peer();
+const PREFIX = 'karioka-xmas-';
+const STALE_MS = 10000, BEAT_MS = 3000, REDIAL_MS = 15000;
+const RELAY_ONLY = new URLSearchParams(location.search).has('relay'); // for testing the fallback
+const OPTIONS = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
+
+function peerWithRetry(id, onReady) {
+  if (RELAY_ONLY || !window.Peer) return;
+  const peer = id ? new Peer(id, OPTIONS) : new Peer(OPTIONS);
   peer.on('open', () => onReady(peer));
   peer.on('disconnected', () => setTimeout(() => !peer.destroyed && peer.reconnect(), 1500));
   peer.on('error', e => {
-    if (e.type === 'peer-unavailable') return; // host not there yet; the beat retries
-    onStatus(false);
+    console.warn('direct link:', e.type);
     // after a host reload the broker may hold the old id for a while
     if (!peer.open && (peer.destroyed || e.type === 'unavailable-id')) {
       peer.destroy();
-      setTimeout(() => peerWithRetry(id, onReady, onStatus), 3000);
+      setTimeout(() => peerWithRetry(id, onReady), 3000);
     }
   });
 }
 
-export function host(code, { onHello, onAction, onStatus }) {
-  let conn = null, seen = 0;
+export function host(code, { onHello, onAction, onPing, onStatus }) {
+  let token = null, reply = null, seen = 0;
+  const receive = (m, back) => {
+    if (m.t === 'hello') {
+      const previous = reply;
+      reply = back; // onHello may publish
+      if (!onHello(m, back)) { reply = previous; return; }
+      token = m.token;
+    } else if (!token || m.token !== token) return;
+    reply = back;
+    seen = Date.now();
+    onStatus(true);
+    if (m.t === 'ping') { back({ t: 'pong' }); onPing(m.v); }
+    if (m.t === 'act') onAction(m.a);
+  };
   peerWithRetry(PREFIX + code, peer => {
     peer.on('connection', c => {
-      c.on('data', m => {
-        if (m.t === 'hello') {
-          if (!onHello(m, msg => c.send(msg))) return;
-          if (conn && conn !== c) conn.close();
-          conn = c; seen = Date.now(); onStatus(true);
-          return;
-        }
-        if (c !== conn) return;
-        seen = Date.now();
-        onStatus(true);
-        if (m.t === 'ping') c.send({ t: 'pong' });
-        if (m.t === 'act') onAction(m.a);
-      });
-      c.on('close', () => { if (c === conn) { conn = null; onStatus(false); } });
+      const back = msg => c.open && c.send(msg);
+      c.on('data', m => receive(m, back));
     });
-  }, onStatus);
-  setInterval(() => { if (conn && Date.now() - seen > STALE_MS) onStatus(false); }, BEAT_MS);
-  return { send: msg => conn?.open && conn.send(msg) };
+  });
+  let mail;
+  relay(code, 'h', m => receive(m, msg => mail.send(msg))).then(r => mail = r);
+  setInterval(() => { if (token && Date.now() - seen > STALE_MS) onStatus(false); }, BEAT_MS);
+  return { send: msg => reply?.(msg) };
 }
 
 export function join(code, hello, { onMessage, onStatus }) {
-  let conn = null, seen = 0, peer = null;
+  let peer = null, conn = null, mail = null, dialled = 0, seen = 0, directSeen = 0;
+  const { token } = hello;
+  const fresh = t => Date.now() - t < STALE_MS;
+  let version;
+  const receive = (m, direct) => {
+    if (m.t === 'state') version = m.s.v;
+    seen = Date.now();
+    if (direct) directSeen = seen;
+    onStatus(true);
+    if (m.t !== 'pong') onMessage(m);
+  };
   const dial = () => {
     if (!peer || peer.destroyed || peer.disconnected) return;
     conn?.close();
     const c = conn = peer.connect(PREFIX + code, { reliable: true });
-    seen = Date.now();
+    dialled = Date.now();
     c.on('open', () => c.send({ t: 'hello', ...hello }));
-    c.on('data', m => {
-      if (c !== conn) return;
-      seen = Date.now();
-      onStatus(true);
-      if (m.t !== 'pong') onMessage(m);
-    });
-    c.on('close', () => c === conn && onStatus(false));
+    c.on('data', m => c === conn && receive(m, true));
   };
-  peerWithRetry(null, p => { peer = p; dial(); }, onStatus);
-  setInterval(() => {
-    if (Date.now() - seen > STALE_MS) { onStatus(false); dial(); }
-    else if (conn?.open) conn.send({ t: 'ping' });
-  }, BEAT_MS);
-  return { send: msg => conn?.open && conn.send(msg) };
+  const beat = () => {
+    const connected = fresh(seen);
+    if (!connected) onStatus(false);
+    const msg = connected ? { t: 'ping', v: version, token } : { t: 'hello', ...hello };
+    if (conn?.open) conn.send(msg);
+    if (!fresh(directSeen)) {
+      mail?.send(msg);
+      if (Date.now() - dialled > REDIAL_MS) dial(); // give ICE time before retrying
+    }
+  };
+  peerWithRetry(null, p => { peer = p; dial(); });
+  relay(code, 'g', m => receive(m, false)).then(r => mail = r);
+  setInterval(beat, BEAT_MS);
+  return {
+    send: msg => {
+      const full = { ...msg, token };
+      if (conn?.open && fresh(directSeen)) conn.send(full); else mail?.send(full);
+    },
+  };
 }
