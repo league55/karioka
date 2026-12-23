@@ -74,3 +74,5 @@ td,th{padding:3px 6px;border-bottom:1px dashed #0003}
 .sum td{font-weight:700}
 @media(max-width:560px){:root{--w:52px;--h:76px}#melds{--w:32px;--h:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#diag{font-size:.7rem;opacity:.6;text-align:center;padding:4px}
+#lobby{min-height:calc(100dvh - 30px)}#table{min-height:calc(100dvh - 30px)}

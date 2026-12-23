@@ -3,7 +3,9 @@ import { host, join } from './net.js';
 import { newGame, apply, view } from './game.js';
 import { initTable, showTable, setOnline } from './ui.js';
 
+const VERSION = 'v3';
 const $ = s => document.querySelector(s);
+const showStatus = net => setInterval(() => $('#diag').textContent = `${VERSION} · ${net.status()}`, 1000);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
@@ -56,6 +58,7 @@ function startHost(name) {
     // a state message can get lost on the relay: resend when the guest is behind
     onPing: v => s.game && v !== s.game.v && net.send({ t: 'state', s: view(s.game, 1) }),
   });
+  showStatus(net);
   if (s.game) publish();
   else {
     const url = `${location.origin}${location.pathname}#j=${code}`;
@@ -79,6 +82,7 @@ function startGuest(name) {
       if (m.t === 'full') lobby('Table is taken', '<p>This game already has two players.</p>');
     },
   });
+  showStatus(net);
 }
 
 if (role === 'h') {

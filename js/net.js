@@ -4,6 +4,7 @@ import { relay } from './relay.js';
 
 const PREFIX = 'karioka-xmas-';
 const STALE_MS = 10000, BEAT_MS = 3000, REDIAL_MS = 15000;
+const MAX_DIALS = 2; // direct attempts before settling on the relay
 const RELAY_ONLY = new URLSearchParams(location.search).has('relay'); // for testing the fallback
 const OPTIONS = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
 
@@ -46,23 +47,27 @@ export function host(code, { onHello, onAction, onPing, onStatus }) {
   let mail;
   relay(code, 'h', m => receive(m, msg => mail.send(msg))).then(r => mail = r);
   setInterval(() => { if (token && Date.now() - seen > STALE_MS) onStatus(false); }, BEAT_MS);
-  return { send: msg => reply?.(msg) };
+  return {
+    send: msg => reply?.(msg),
+    status: () => `relay ${mail?.ready ?? 0}/${mail?.total ?? '?'} · ${seen ? `partner heard ${Math.round((Date.now() - seen) / 1000)}s ago` : 'partner not heard yet'}`,
+  };
 }
 
 export function join(code, hello, { onMessage, onStatus }) {
-  let peer = null, conn = null, mail = null, dialled = 0, seen = 0, directSeen = 0;
+  let peer = null, conn = null, mail = null, dialled = 0, dials = 0, seen = 0, directSeen = 0;
   const { token } = hello;
   const fresh = t => Date.now() - t < STALE_MS;
   let version;
   const receive = (m, direct) => {
     if (m.t === 'state') version = m.s.v;
     seen = Date.now();
-    if (direct) directSeen = seen;
+    if (direct) { directSeen = seen; dials = 0; }
     onStatus(true);
     if (m.t !== 'pong') onMessage(m);
   };
   const dial = () => {
-    if (!peer || peer.destroyed || peer.disconnected) return;
+    if (!peer || peer.destroyed || peer.disconnected || dials >= MAX_DIALS) return;
+    dials++;
     conn?.close();
     const c = conn = peer.connect(PREFIX + code, { reliable: true });
     dialled = Date.now();
@@ -83,6 +88,7 @@ export function join(code, hello, { onMessage, onStatus }) {
   relay(code, 'g', m => receive(m, false)).then(r => mail = r);
   setInterval(beat, BEAT_MS);
   return {
+    status: () => `direct ${fresh(directSeen) ? 'on' : RELAY_ONLY ? 'off' : dials >= MAX_DIALS ? 'failed' : 'trying'} · relay ${mail?.ready ?? 0}/${mail?.total ?? '?'} · ${seen ? `partner heard ${Math.round((Date.now() - seen) / 1000)}s ago` : 'partner not heard yet'}`,
     send: msg => {
       const full = { ...msg, token };
       if (conn?.open && fresh(directSeen)) conn.send(full); else mail?.send(full);
