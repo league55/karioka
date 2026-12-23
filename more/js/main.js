@@ -3,9 +3,9 @@ import { host, join, options } from './net.js';
 import { initVideo } from './video.js';
 import { GAMES } from './games.js';
 import { newTable, applyTable, viewTable } from './table.js';
-import { stage, logic } from './stage.js?v=2';
+import { stage, logic } from './stage.js?v=3';
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const $ = s => document.querySelector(s);
 const showStatus = net => setInterval(() => $('#diag').textContent = `${VERSION} · ${net.status()}`, 1000);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };

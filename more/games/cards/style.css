@@ -361,6 +361,13 @@
   transition: transform .12s ease, filter .2s ease, opacity .2s ease;
 }
 
+.g-cards .gc-draw.is-long {
+  padding-right: 16px;
+  padding-left: 16px;
+  font-size: .93rem;
+  white-space: nowrap;
+}
+
 .g-cards .gc-draw:hover:not(.is-busy) {
   filter: brightness(1.08);
 }
@@ -1228,6 +1235,11 @@
     font-size: 1rem;
   }
 
+  .g-cards .gc-draw.is-long {
+    padding: 10px 14px;
+    font-size: .86rem;
+  }
+
   .g-cards .gc-remain {
     font-size: .76rem;
   }
@@ -1261,6 +1273,11 @@
   .g-cards .gc-draw {
     padding: 12px 18px;
     font-size: .98rem;
+  }
+
+  .g-cards .gc-draw.is-long {
+    padding: 10px 10px;
+    font-size: .79rem;
   }
 }
 

@@ -104,8 +104,9 @@ test('feedback cuts and rewordings are in place', () => {
   // the two clunky cards were reworded, not just dropped
   assert.ok(CARDS.some(c => c.text === 'What colour should Christmas lights be, and how passionately will you defend your choice?'));
   assert.ok(CARDS.some(c => c.text === 'Which chore do you do with the most unnecessary drama?'));
-  // really gone, not just reworded numbers
-  assert.ok(CARDS.length === 160);
+  // 25 of the original 130 cards are gone: 105 cut-list + thinned cards remain in the older chapters.
+  assert.equal(CARDS.length, 160);
+  assert.equal(CARDS.filter(c => !['knowme', 'spicy'].includes(c.cat)).length, 105);
 });
 
 test('know me: every card is a first-person question about the drawer, and the chooser explains the guess', () => {

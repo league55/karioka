@@ -383,6 +383,7 @@ export function mount(root, { send }) {
       drawBtn.textContent = drawing
         ? 'Drawing…'
         : (cat === 'any' ? `${cm.icon} Draw a surprise card` : `${cm.icon} Draw from ${cm.label}`);
+      drawBtn.classList.toggle('is-long', drawBtn.textContent.length > 24);
 
       const leftRaw = view.remaining && Number.isFinite(view.remaining[cat]) ? view.remaining[cat] : 0;
       const left = Math.max(0, leftRaw);

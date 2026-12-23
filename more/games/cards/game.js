@@ -174,7 +174,7 @@ const QUESTIONS = {
     'What is my snack of choice at the cinema?',
     'What is my signature move on the dance floor?',
     'Which three things would I pack for a desert island?',
-    'Which of my mugs is my favourite?',
+    'Which mug do I always reach for first?',
     'What is my most irrational pet peeve?',
   ],
   spicy: [
