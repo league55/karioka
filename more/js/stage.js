@@ -1,9 +1,11 @@
 // Draws the picker or the current game into an element. Shared by the real app and dev.html.
 import { GAMES } from './games.js';
 
+// bump with every release so browsers don't serve a stale game (also in index.html and main.js)
+const V = '2';
 const cache = {};
 /** Loads games/<id>/game.js, or null while the game does not exist yet. */
-export const logic = id => id ? cache[id] ||= import(`../games/${id}/game.js`).catch(e => (console.warn(id, e), delete cache[id], null)) : null;
+export const logic = id => id ? cache[id] ||= import(`../games/${id}/game.js?v=${V}`).catch(e => (console.warn(id, e), delete cache[id], null)) : null;
 
 export function stage(root, send) {
   let id, ui = null, queue = Promise.resolve();
@@ -19,10 +21,10 @@ export function stage(root, send) {
         root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => send({ shell: 'pick', id: b.dataset.pick }));
       } else {
         if (!document.querySelector(`link[data-game="${id}"]`))
-          document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="games/${id}/style.css" data-game="${id}">`);
+          document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="games/${id}/style.css?v=${V}" data-game="${id}">`);
         const game = id;
         try {
-          const mod = await import(`../games/${id}/ui.js`);
+          const mod = await import(`../games/${id}/ui.js?v=${V}`);
           ui = mod.mount(root, { send: a => send({ game, a }) });
         } catch (e) {
           console.warn(e);
