@@ -1,5 +1,6 @@
 // Table rendering: FLIP animations, drag-to-reorder, select-then-confirm moves.
 import { ROUNDS, findDown, layOff } from './rules.js';
+import { play, isMuted, toggleMute } from './sound.js';
 
 const $ = s => document.querySelector(s);
 const SYM = { S: '♠', H: '♥', D: '♦', C: '♣', J: '★' };
@@ -19,6 +20,9 @@ export function initTable(code, role, sender) {
   document.addEventListener('pointerup', onUp);
   document.addEventListener('pointercancel', onUp);
   document.addEventListener('click', onClick);
+  const mute = $('#mute'), paintMute = () => { mute.textContent = isMuted() ? '🔇' : '🔔'; mute.title = isMuted() ? 'Sounds off' : 'Sounds on'; };
+  mute.onclick = () => { toggleMute(); paintMute(); };
+  paintMute();
   addEventListener('resize', () => v && render());
 }
 
@@ -34,7 +38,65 @@ export function showTable(next) {
   v = next;
   $('#lobby').hidden = true;
   $('#table').hidden = false;
-  if (!drag) render(prev);
+  const ev = prev && next.v !== prev.v ? changes(prev, next) : {};
+  if (!drag) render(prev, ev);
+  announce(ev);
+}
+
+// what just happened, worked out from two views so the saved game needs nothing new
+function changes(a, b) {
+  if (a.round !== b.round) return { deal: true };
+  const cards = x => x.melds.reduce((n, m) => n + m.cards.length, 0);
+  return {
+    by: a.turn,
+    drew: !a.drawn && b.drawn ? (a.stockCount === b.stockCount ? 'discard' : 'stock') : null,
+    took: a.top,
+    discarded: a.drawn && !b.drawn && a.top?.id !== b.top?.id,
+    down: b.melds.length > a.melds.length,
+    added: b.melds.length === a.melds.length && cards(b) > cards(a),
+    ended: a.phase === 'play' && b.phase !== 'play',
+    myTurn: b.phase === 'play' && a.turn !== b.turn && b.turn === b.you,
+  };
+}
+
+function announce(ev) {
+  if (ev.deal) return play('deal');
+  if (ev.ended) return play('round');
+  if (ev.down) play('down');
+  else if (ev.added) play('layoff');
+  else if (ev.drew) play('draw');
+  else if (ev.discarded) play('discard');
+  if (ev.myTurn) play('turn');
+}
+
+// the partner's draw: a card travels from the pile they chose to their hand, with a note
+function showPartnerDraw(ev) {
+  const from = ev.drew === 'discard' ? 'discard' : 'stock';
+  const pile = $(`[data-pile="${from}"]`), fan = $('#opp .fan');
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = `${v.players[1 - v.you].name} ${from === 'stock' ? 'drew from the deck' : `took ${label(ev.took)} from the discard pile`}`;
+  document.body.append(note);
+  const at = $('#piles').getBoundingClientRect();
+  note.style.top = `${at.top - 6}px`;
+  setTimeout(() => note.remove(), 2600);
+  pile.classList.add('source');
+  setTimeout(() => pile.classList.remove('source'), 1100);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = pile.querySelector('.card').getBoundingClientRect(), b = fan.getBoundingClientRect();
+  const holder = document.createElement('div');
+  holder.innerHTML = from === 'stock' ? back() : card(ev.took);
+  const flyer = holder.firstElementChild;
+  flyer.removeAttribute('data-cid');
+  flyer.classList.add('flyer');
+  Object.assign(flyer.style, { left: `${a.left}px`, top: `${a.top}px` });
+  document.body.append(flyer);
+  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
+  flyer.animate([
+    { translate: '0 0', scale: 1 },
+    { translate: `${dx * .2}px ${dy * .2 - 24}px`, scale: 1.25, offset: .35 },
+    { translate: `${dx}px ${dy}px`, scale: .4, opacity: .7 },
+  ], { duration: 950, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => flyer.remove();
 }
 
 const me = () => v.players[v.you];
@@ -77,7 +139,7 @@ function flip(before, origin) {
   }
 }
 
-function render(prev) {
+function render(prev, ev = {}) {
   const before = rects();
   const arrived = drawn && me().hand.length > drawn.count ? drawn : null;
   if (arrived) for (const c of me().hand) if (!order.includes(c.id)) before.delete(String(c.id));
@@ -137,10 +199,13 @@ function render(prev) {
     if (!prev) return null;
     if (arrived && e.closest('#hand')) return arrived.from;
     if (newRound) return pileRect('stock');
-    if (e.closest('#hand')) return pileRect(prev.top && prev.top.id !== v.top?.id ? 'discard' : 'stock');
+    if (e.closest('#hand')) return pileRect(ev.drew || 'stock');
+    // the card uncovered by taking the discard was there all along
+    if (ev.drew === 'discard' && e.closest('[data-pile="discard"]')) return null;
     return $('#opp .fan').getBoundingClientRect();
   });
   if (arrived) endDraw();
+  if (ev.drew && ev.by !== v.you) showPartnerDraw(ev);
 }
 
 // overlap cards so the hand fits in at most two rows
@@ -234,7 +299,7 @@ function onClick(e) {
     return render();
   }
   const pile = e.target.closest('[data-pile].live');
-  if (pile) { sel = sel?.kind === pile.dataset.pile ? null : { kind: pile.dataset.pile }; return render(); }
+  if (pile) { play('select'); sel = sel?.kind === pile.dataset.pile ? null : { kind: pile.dataset.pile }; return render(); }
   const meld = e.target.closest('.meld.target');
   if (meld && sel?.kind === 'card') { sel.meld = +meld.dataset.meld; return render(); }
 }
@@ -326,6 +391,7 @@ function onUp(e) {
     localStorage.setItem(orderKey, JSON.stringify(order));
   } else if (e.type === 'pointerup') {
     sel = sel?.kind === 'card' && sel.id === id ? null : { kind: 'card', id };
+    play('select');
   }
   el.style.translate = '';
   render();
