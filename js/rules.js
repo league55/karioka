@@ -26,7 +26,9 @@ export function deck() {
   return cards;
 }
 
-const face = (r, s) => r === 0 ? 'J' : (r === 14 ? 1 : r) + s;
+// escalas roll over: K-A-2 is a valid run
+const wrap = v => (v + 12) % 13 + 1;
+const face = (r, s) => r === 0 ? 'J' : wrap(r) + s;
 
 function candidates(type) {
   const out = [];
@@ -39,7 +41,7 @@ function candidates(type) {
       }
     }
   } else {
-    for (const s of SUITS) for (let start = 1; start <= 11; start++) {
+    for (const s of SUITS) for (let start = 1; start <= 13; start++) {
       const faces = [0, 1, 2, 3].map(i => face(start + i, s));
       out.push({ type, faces, start });
       if (MAX_JOKERS) for (let j = 0; j < 4; j++) out.push({ type, faces: faces.map((f, i) => i === j ? 'J' : f), start });
@@ -111,8 +113,8 @@ export function layOff(meld, card, end) {
   if (meld.type !== 'E' || meld.cards.length >= 13) return null;
   const suit = meld.cards.find(c => c.r).s;
   const last = meld.start + meld.cards.length - 1;
-  const fits = v => v >= 1 && v <= 14 && (card.r === 0 || (card.s === suit && card.r === (v === 14 ? 1 : v)));
+  const fits = v => card.r === 0 || (card.s === suit && card.r === wrap(v));
   if (end !== 'low' && fits(last + 1)) return { ...meld, cards: [...meld.cards, card] };
-  if (end !== 'high' && fits(meld.start - 1)) return { ...meld, start: meld.start - 1, cards: [card, ...meld.cards] };
+  if (end !== 'high' && fits(meld.start - 1)) return { ...meld, start: wrap(meld.start - 1), cards: [card, ...meld.cards] };
   return null;
 }

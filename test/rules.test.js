@@ -17,7 +17,8 @@ test('trios and escalas', () => {
   assert.ok(findDown(h('5S 5H 5D 9C 9C JK 2H'), 0));
   assert.equal(findDown(h('5S 5H JK 9C 9D 2H 3H'), 0)?.length, undefined);
   assert.ok(findDown(h('JS QS KS AS 7H 7D 7C'), 1), 'ace high');
-  assert.equal(findDown(h('QS KS AS 2S 7H 7D 7C'), 1), null, 'no wrap-around');
+  assert.ok(findDown(h('QS KS AS 2S 7H 7D 7C'), 1), 'Q-K-A-2 rolls over');
+  assert.ok(findDown(h('KS AS 2S 3S 7H 7D 7C'), 1), 'K-A-2-3 rolls over');
   assert.ok(findDown(h('AH 2H 3H 4H 4H 5H 6H 7H'), 2));
 });
 test('shared cards are not reused', () => {
@@ -55,4 +56,12 @@ test('a turn, hidden info, and scoring', () => {
   assert.equal(g.players[1].scores[0], 0);
   apply(g, 0, { type: 'next' }); apply(g, 1, { type: 'next' });
   assert.equal(g.round, 1);
+});
+
+test('adding to an escala rolls over past the ace, both ways', () => {
+  const high = { type: 'E', start: 11, cards: h('JS QS KS AS') };
+  assert.equal(layOff(high, h('2S')[0]).cards.length, 5);
+  const low = { type: 'E', start: 1, cards: h('AS 2S 3S 4S') };
+  assert.equal(layOff(low, h('KS')[0]).start, 13);
+  assert.equal(layOff(low, h('KH')[0]), null);
 });
