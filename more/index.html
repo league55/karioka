@@ -13,7 +13,7 @@
 <div id="snow" aria-hidden="true"></div>
 <main id="lobby" hidden><div class="panel"><div class="sprig">🌿🎄🌿</div><h1 id="lobby-title">Cottage games</h1><div id="lobby-body"></div></div></main>
 <main id="app" hidden>
-  <header><span id="net"></span><strong id="title"></strong><button class="link" id="menu" hidden>All games</button><button class="link" id="restart" hidden>New round</button><button id="cam" hidden>📹 Video</button></header>
+  <header><span id="net"></span><strong id="title"></strong><button class="link" id="menu" hidden>All games</button><button class="link" id="restart" hidden>New round</button><button id="mute" type="button">🔔</button><button id="music" type="button">🎵</button><button id="cam" hidden>📹 Video</button></header>
   <div id="offline" hidden>Connection lost, reconnecting…</div>
   <section id="stage"></section>
 </main>
@@ -24,9 +24,9 @@
   <div class="vbar"><button data-v="mic" title="Mute">🎤</button><button data-v="cam" title="Camera">📷</button><button data-v="end" title="Stop video">✖</button></div>
 </div>
 <div id="invite" hidden><span></span><button class="btn green" id="join">Join</button><button class="btn" id="later">Not now</button></div>
-<footer id="diag">v5</footer>
+<footer id="diag">v6</footer>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 <script>
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     for (let i = 0; i < 28; i++) {

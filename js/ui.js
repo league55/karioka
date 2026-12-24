@@ -1,6 +1,6 @@
 // Table rendering: FLIP animations, drag-to-reorder, select-then-confirm moves.
 import { ROUNDS, findDown, layOff } from './rules.js';
-import { play, isMuted, toggleMute } from './sound.js';
+import { play } from './sound.js';
 
 const $ = s => document.querySelector(s);
 const SYM = { S: '♠', H: '♥', D: '♦', C: '♣', J: '★' };
@@ -20,9 +20,6 @@ export function initTable(code, role, sender) {
   document.addEventListener('pointerup', onUp);
   document.addEventListener('pointercancel', onUp);
   document.addEventListener('click', onClick);
-  const mute = $('#mute'), paintMute = () => { mute.textContent = isMuted() ? '🔇' : '🔔'; mute.title = isMuted() ? 'Sounds off' : 'Sounds on'; };
-  mute.onclick = () => { toggleMute(); paintMute(); };
-  paintMute();
   addEventListener('resize', () => v && render());
 }
 
