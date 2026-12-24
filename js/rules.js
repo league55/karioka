@@ -12,7 +12,7 @@ export const ROUNDS = [
   { name: 'Escala real', need: ['REAL'] },
 ];
 export const HAND_SIZE = 12;
-export const MAX_JOKERS = 1; // per combination (escala real: always 0)
+export const MAX_JOKERS = 1; // per combination (escala sucia and real: always 0)
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const points = c => c.r === 0 ? 30 : c.r === 1 ? 20 : Math.min(c.r, 10);
 
@@ -57,7 +57,7 @@ export function findDown(hand, round) {
   const pool = {};
   for (const c of hand) (pool[face(c.r, c.s)] ||= []).push(c);
   const need = ROUNDS[round].need;
-  if (need[0] === 'SUCIA') return full(pool, 'sucia', [null], MAX_JOKERS);
+  if (need[0] === 'SUCIA') return full(pool, 'sucia', [null], 0);
   if (need[0] === 'REAL') return full(pool, 'real', SUITS, 0);
 
   const take = faces => {

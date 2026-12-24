@@ -31,6 +31,7 @@ test('final rounds', () => {
   assert.equal(findDown(h(mixed), round('Escala real')), null);
   assert.ok(findDown(h(run('H')), round('Escala real')));
   assert.equal(findDown(h(run('H').replace('7H', 'JK')), round('Escala real')), null);
+  assert.equal(findDown(h(mixed.replace(/^\S+/, 'JK')), round('Escala sucia')), null, 'no jokers in escala sucia');
 });
 test('lay off', () => {
   const [e] = findDown(h('4H 5H 6H 7H 2S 2D 2C'), 1).filter(m => m.type === 'E');
