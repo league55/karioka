@@ -2,36 +2,63 @@
 // No DOM, no imports: every function here is plain JSON in, plain JSON out.
 //
 // Flow: ready -> (draw) -> open -> (pass) -> ready for the other player.
-// While a card is open the drawer can skip it for a fresh one from the same chapter.
-// Either player may save the open card to the shared favourites list at any time.
+// While a card is open the drawer can skip it for a fresh one.
+// Either player may save the open card, or a card in the discard pile, to favourites.
 //
-// "How well do you know me?" cards are questions about the drawer: the drawer asks,
-// the partner guesses the drawer's answer first, then the drawer reveals it aloud.
-// "Spicy" cards are for consenting adult partners; some are flagged `explicit`.
+// Chapters are shown to players by icon only: display names never enter a view. Only
+// "Surprise me" (ANY) and the base-open chapter are available to both at first. Every
+// player has their own point pool (+1 when they pass a card, nothing for a skip) and
+// their own unlocks: a chapter one player unlocks is open only for their own draws, so
+// views are per-player. One chapter is also held back until round 6 and never appears
+// in a draw before then.
 //
-// No secret is player-specific here, but the pile order lives only in the host state
-// and never appears in a view.
+// Guessing cards (chapter 'knowme') are questions about the drawer: the drawer asks,
+// the partner guesses the drawer's answer first, then the drawer reveals it aloud. The
+// view marks them `guess: true` so the UI explains that without naming the chapter.
+//
+// State is plain JSON. Older saves lack `points`, `unlocked` and `discard`; every read
+// and write treats those as zero/empty, and illegal actions never mutate the state.
+// A round is both players having passed once: round = floor(passed / 2) + 1.
+// The pile order lives only in the host state and never appears in a view.
 
 export const ANY = 'any';
 
+// Internal chapter ids and their icons. Display names are deliberately not part of the
+// data model: players only ever see the icon.
 export const CATEGORIES = [
-  { id: 'memories', label: 'Memories', icon: '🕰️', tagline: 'Where we’ve been' },
-  { id: 'dreams', label: 'Dreams', icon: '🌠', tagline: 'Where we’re going' },
-  { id: 'silly', label: 'Silly', icon: '🎈', tagline: 'Just for giggles' },
-  { id: 'christmas', label: 'Christmas', icon: '🎄', tagline: 'Mistletoe & cocoa' },
-  { id: 'deeper', label: 'Deeper', icon: '💛', tagline: 'Heart to heart' },
-  { id: 'knowme', label: 'How well do you know me?', icon: '🕵️', tagline: 'You ask, they guess' },
-  { id: 'spicy', label: 'Spicy', icon: '🌶️', tagline: 'After dark, for two' },
+  { id: 'memories', icon: '🕰️' },
+  { id: 'dreams', icon: '🌠' },
+  { id: 'silly', icon: '🎈' },
+  { id: 'christmas', icon: '🎄' },
+  { id: 'deeper', icon: '💛' },
+  { id: 'knowme', icon: '🕵️' },
+  { id: 'spicy', icon: '🦊' },
 ];
 
-// What the category chooser offers: "Surprise me" first, then the seven chapters.
-export const CHOICES = [
-  { id: ANY, label: 'Surprise me', icon: '✨', tagline: 'A little of everything' },
-  ...CATEGORIES,
-];
+// Chapters open from the very first draw; everything else has to be unlocked.
+export const START_OPEN = Object.freeze(['christmas']);
+
+// Shared-pool prices for the chapters that are not open at the start.
+export const UNLOCK_COSTS = Object.freeze({
+  memories: 3,
+  dreams: 3,
+  silly: 3,
+  deeper: 5,
+  knowme: 5,
+  spicy: 5,
+});
+
+export const ROUND_PASSES = 2; // one round = both players have passed once
+export const FOX_FROM_ROUND = 6; // the gated chapter is off-limits during rounds 1-5
+export const FOX_MIN_PASSED = (FOX_FROM_ROUND - 1) * ROUND_PASSES; // 10 passed cards
+
+const FOX = 'spicy';
+const KNOWME = 'knowme';
+const VERSION = 2;
 
 // All questions are original and written for this game. Warm and gentle by default;
-// Spicy is bold, flirty and frank for two consenting adults, never degrading or pushy.
+// the last chapter is bold, flirty and frank for two consenting adults, never degrading
+// or pushy. `frank(...)` marks the explicitly sexual cards.
 const frank = text => ({ text, explicit: true });
 
 const QUESTIONS = {
@@ -227,15 +254,57 @@ export const CARDS = Object.freeze(
 
 const CARD_BY_ID = Object.freeze(Object.fromEntries(CARDS.map(c => [c.id, c])));
 const ALL_IDS = CARDS.map(c => c.id);
-const CAT_IDS = new Set(CATEGORIES.map(c => c.id));
+const CAT_ICON = Object.fromEntries(CATEGORIES.map(c => [c.id, c.icon]));
+const CHAPTER_IDS = new Set(CATEGORIES.map(c => c.id));
+const PAID_IDS = new Set(Object.keys(UNLOCK_COSTS));
 const CAT_SIZES = Object.fromEntries(
   CATEGORIES.map(c => [c.id, CARDS.filter(card => card.cat === c.id).length]),
 );
-const VERSION = 1;
+const NON_FOX_TOTAL = ALL_IDS.filter(id => CARD_BY_ID[id].cat !== FOX).length;
 
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isCardId = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(CARD_BY_ID, id);
-const cardOf = id => ({ id, cat: CARD_BY_ID[id].cat, text: CARD_BY_ID[id].text });
+
+// The card kept on the host state, and the name-free card shapes that go into a view.
+const stateCard = id => ({ id, cat: CARD_BY_ID[id].cat, text: CARD_BY_ID[id].text });
+const iconCard = id => ({
+  id,
+  icon: CAT_ICON[CARD_BY_ID[id].cat],
+  text: CARD_BY_ID[id].text,
+});
+
+// Older saves may not have the newer fields; readers treat them as zero/empty.
+const passesOf = s => (Number.isInteger(s.rounds) && s.rounds > 0 ? s.rounds : 0);
+
+// Points and unlocks are per player, indexed by who (0 or 1). A save from the previous
+// version has neither field at all, so both default to zero/empty per player.
+const pointsOf = (s, who) => {
+  const raw = Array.isArray(s.points) ? s.points[who] : 0;
+  return Number.isInteger(raw) && raw > 0 ? raw : 0;
+};
+const skipsOf = s => (Number.isInteger(s.skips) && s.skips > 0 ? s.skips : 0);
+const discardOf = s => (Array.isArray(s.discard) ? s.discard : []);
+const unlockedOf = (s, who) => {
+  const raw = Array.isArray(s.unlocked) && Array.isArray(s.unlocked[who]) ? s.unlocked[who] : [];
+  const out = [];
+  for (const id of raw) {
+    if (PAID_IDS.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+};
+const roundOf = passes => Math.floor(passes / ROUND_PASSES) + 1;
+const foxBanned = s => passesOf(s) < FOX_MIN_PASSED;
+// Base-open chapters are open to both; a paid unlock only opens the chapter for the
+// player who bought it.
+const isOpenFor = (s, who, cat) => START_OPEN.includes(cat) || unlockedOf(s, who).includes(cat);
+
+// Only called on the success path of a mutating action, so a rejected action never
+// alters an old save by quietly adding the new fields.
+function ensureExtras(state) {
+  state.points = [pointsOf(state, 0), pointsOf(state, 1)];
+  state.unlocked = [unlockedOf(state, 0), unlockedOf(state, 1)];
+  if (!Array.isArray(state.discard)) state.discard = [];
+}
 
 // rnd is expected to return a number in [0, 1); clamp anyway so a bad rnd can never hang.
 function randInt(r, n) {
@@ -260,7 +329,13 @@ function refill(state, excludeId) {
 }
 
 function takeNext(state, category, excludeId) {
-  const fits = id => category === ANY || CARD_BY_ID[id].cat === category;
+  const banned = foxBanned(state);
+  const fits = id => {
+    const card = CARD_BY_ID[id];
+    if (!card) return false;
+    if (banned && card.cat === FOX) return false;
+    return category === ANY || card.cat === category;
+  };
   let at = state.pile.findIndex(fits);
   if (at === -1) {
     refill(state, excludeId);
@@ -288,6 +363,9 @@ export function newGame(names, rnd = Math.random) {
     favourites: [],
     rounds: 0,
     skips: 0,
+    points: [0, 0],
+    unlocked: [[], []],
+    discard: [],
   };
 }
 
@@ -297,13 +375,33 @@ function applyFavourite(state, action) {
   if (!Array.isArray(state.favourites)) return false;
   const saved = state.favourites.includes(id);
   if (on) {
-    // Only the card currently on the table may be saved.
-    if (!state.card || state.card.id !== id) return false;
-    if (!saved) state.favourites.push(id);
+    // The open card, or any card that has already left the table, may be saved.
+    const onTable = !!state.card && state.card.id === id;
+    const discarded = discardOf(state).some(rec => isObj(rec) && rec.id === id);
+    if (!onTable && !discarded) return false;
+    if (!saved) {
+      ensureExtras(state);
+      state.favourites.push(id);
+    }
   } else if (saved) {
     state.favourites = state.favourites.filter(x => x !== id);
   }
   // Idempotent: asking for a state that already holds is allowed and changes nothing.
+  return true;
+}
+
+function applyUnlock(state, who, action) {
+  const cat = action.category;
+  if (typeof cat !== 'string' || !CHAPTER_IDS.has(cat)) return false;
+  if (isOpenFor(state, who, cat)) return false; // base-open or already unlocked by them
+  const cost = UNLOCK_COSTS[cat];
+  if (!Number.isFinite(cost)) return false;
+  if (cat === FOX && foxBanned(state)) return false; // closed for the first 5 rounds
+  const points = pointsOf(state, who); // only the acting player's own points
+  if (points < cost) return false;
+  ensureExtras(state);
+  state.points[who] = points - cost;
+  state.unlocked[who] = [...unlockedOf(state, who), cat];
   return true;
 }
 
@@ -312,56 +410,77 @@ export function apply(state, who, action) {
   if (!isObj(state) || (who !== 0 && who !== 1) || !isObj(action)) return false;
   if (state.turn !== 0 && state.turn !== 1) return false;
   if (!Array.isArray(state.pile) || !Array.isArray(state.favourites)) return false;
+  if (state.phase !== 'ready' && state.phase !== 'open') return false;
 
-  // Saving and unsaving are open to both players in either phase.
-  if (action.type === 'favourite') return applyFavourite(state, action);
+  const type = action.type;
+
+  // Either player may save favourites; either player may unlock with their own points.
+  if (type === 'favourite') return applyFavourite(state, action);
+  if (type === 'unlock') return applyUnlock(state, who, action);
 
   if (who !== state.turn) return false;
 
   if (state.phase === 'ready') {
-    if (action.type !== 'draw') return false;
+    if (type !== 'draw') return false;
     const cat = action.category;
-    if (cat !== ANY && !CAT_IDS.has(cat)) return false;
+    if (typeof cat !== 'string') return false;
+    if (cat !== ANY) {
+      if (!CHAPTER_IDS.has(cat)) return false;
+      if (!isOpenFor(state, who, cat)) return false; // only their own unlocks count
+      if (cat === FOX && foxBanned(state)) return false; // held back until round 6
+    }
     if (state.card !== null) return false;
     const id = takeNext(state, cat, null);
     if (!id) return false;
+    ensureExtras(state);
     state.category = cat;
-    state.card = cardOf(id);
+    state.card = stateCard(id);
     state.phase = 'open';
     return true;
   }
 
-  if (state.phase === 'open') {
-    if (!state.card || !isCardId(state.card.id)) return false;
-    if (state.category !== ANY && !CAT_IDS.has(state.category)) return false;
+  // open phase
+  if (!state.card || !isCardId(state.card.id)) return false;
+  if (state.category !== ANY && !CHAPTER_IDS.has(state.category)) return false;
 
-    if (action.type === 'pass') {
-      state.card = null;
-      state.phase = 'ready';
-      state.turn = 1 - state.turn;
-      state.rounds += 1;
-      return true;
-    }
+  if (type === 'pass') {
+    ensureExtras(state);
+    state.discard.push({ id: state.card.id, by: state.turn, skipped: false });
+    state.rounds = passesOf(state) + 1;
+    state.points[state.turn] = pointsOf(state, state.turn) + 1; // the passer earns it
+    state.card = null;
+    state.phase = 'ready';
+    state.turn = 1 - state.turn;
+    return true;
+  }
 
-    // Skipping is always allowed for the drawer, on every card including Spicy ones.
-    if (action.type === 'skip') {
-      const previous = state.card;
-      const id = takeNext(state, state.category, previous.id);
-      if (!id) return false;
-      state.pile.push(previous.id); // skipped cards go to the bottom of the pile, never lost
-      state.card = cardOf(id);
-      state.skips += 1;
-      return true;
-    }
+  if (type === 'skip') {
+    const previous = state.card;
+    let cat = state.category;
+    // A save from the previous version might hold a card from a chapter that is now
+    // closed (or the round-gated chapter before round 6). Skips stay playable: they
+    // fall back to the surprise pool instead of drawing from a chapter that is shut.
+    if (cat !== ANY && (!isOpenFor(state, state.turn, cat) || (cat === FOX && foxBanned(state)))) cat = ANY;
+    const id = takeNext(state, cat, previous.id);
+    if (!id) return false;
+    ensureExtras(state);
+    state.category = cat;
+    state.pile.push(previous.id); // skipped cards go to the bottom of the pile, never lost
+    state.card = stateCard(id);
+    state.skips = skipsOf(state) + 1;
+    state.discard.push({ id: previous.id, by: state.turn, skipped: true });
+    return true;
   }
 
   return false;
 }
 
 /**
- * What player `who` may see. The pile order never leaves the host: only counts,
- * the open card, and the saved favourites come through. Both players see the same
- * table (there are no per-player secrets in this game).
+ * What player `who` may see. The pile order never leaves the host: only counts, the
+ * open card, favourite cards, the discard log and icon-only chapter metadata come
+ * through. No chapter name, tagline or other identifying wording is ever included.
+ * Views are per-player: each player sees their own points and locks, plus the
+ * partner's point total. Shared table state (card, discard, favourites) is the same.
  */
 export function view(state, who) {
   if (who !== 0 && who !== 1) return null;
@@ -370,42 +489,101 @@ export function view(state, who) {
   const rawNames = Array.isArray(state.names) ? state.names : [];
   const names = [0, 1].map(i => String(rawNames[i] ?? '').trim() || (i ? 'Guest' : 'Host'));
 
+  const passed = passesOf(state);
+  const round = roundOf(passed);
+  const points = pointsOf(state, who);
+  const partnerPoints = pointsOf(state, 1 - who);
+  const banned = passed < FOX_MIN_PASSED;
+  const unlocked = unlockedOf(state, who);
+
   const open = state.phase === 'open' && state.card && isCardId(state.card.id);
-  const card = open ? cardOf(state.card.id) : null;
+  const card = open
+    ? { ...iconCard(state.card.id), guess: CARD_BY_ID[state.card.id].cat === KNOWME }
+    : null;
 
   const favourites = [];
   const seen = new Set();
   for (const id of Array.isArray(state.favourites) ? state.favourites : []) {
     if (isCardId(id) && !seen.has(id)) {
       seen.add(id);
-      favourites.push(cardOf(id));
+      favourites.push(iconCard(id));
     }
   }
 
-  // Counts per chapter that can still be drawn before a shuffle is needed.
-  // When a chapter's cards are used up the next draw refills from the full deck,
-  // so the count falls back to the size of the chapter rather than showing zero.
+  // Newest first. Only icon/text/who/skipped leave the host; never a chapter name.
+  const discard = [];
+  const log = discardOf(state);
+  for (let i = log.length - 1; i >= 0; i--) {
+    const rec = log[i];
+    if (!isObj(rec) || !isCardId(rec.id)) continue;
+    discard.push({
+      ...iconCard(rec.id),
+      by: rec.by === 1 ? 1 : 0,
+      skipped: rec.skipped === true,
+    });
+  }
+
+  // Chooser metadata: "Surprise me" first, then each chapter as an icon plus this
+  // player's own lock state. No label or tagline is attached to a chapter.
+  const choices = [{ id: ANY, icon: '✨', label: 'Surprise me', chapter: false }];
+  for (const c of CATEGORIES) {
+    const base = START_OPEN.includes(c.id);
+    const opened = base || unlocked.includes(c.id);
+    const cost = UNLOCK_COSTS[c.id] ?? 0;
+    const roundGate = c.id === FOX ? FOX_FROM_ROUND : 0;
+    const roundLocked = roundGate > 0 && round < roundGate;
+    choices.push({
+      id: c.id,
+      icon: c.icon,
+      chapter: true,
+      open: opened,
+      cost,
+      base,
+      roundGate,
+      roundLocked,
+      canUnlock: !opened && !roundLocked && points >= cost,
+    });
+  }
+
+  // The remembered choice only counts if it can still be drawn directly.
+  let category = ANY;
+  if (state.category !== ANY) {
+    const choice = choices.find(c => c.chapter && c.id === state.category);
+    if (choice && choice.open && !(choice.id === FOX && banned)) category = choice.id;
+  }
+
+  // Cards per chapter that can still be drawn before a shuffle is needed. While the
+  // gated chapter is closed its cards are not counted at all (they cannot be drawn).
   const counts = { [ANY]: 0 };
   for (const c of CATEGORIES) counts[c.id] = 0;
   for (const id of Array.isArray(state.pile) ? state.pile : []) {
-    if (!isCardId(id)) continue;
-    counts[CARD_BY_ID[id].cat] += 1;
+    const cardDef = CARD_BY_ID[id];
+    if (!cardDef) continue;
+    if (banned && cardDef.cat === FOX) continue;
+    counts[cardDef.cat] += 1;
     counts[ANY] += 1;
   }
-  const remaining = { [ANY]: counts[ANY] || ALL_IDS.length };
-  for (const c of CATEGORIES) remaining[c.id] = counts[c.id] || CAT_SIZES[c.id];
+  const remaining = { [ANY]: counts[ANY] || (banned ? NON_FOX_TOTAL : ALL_IDS.length) };
+  for (const c of CATEGORIES) {
+    if (banned && c.id === FOX) remaining[c.id] = 0;
+    else remaining[c.id] = counts[c.id] || CAT_SIZES[c.id];
+  }
 
   return {
     v: state.v,
     names,
     turn: state.turn === 1 ? 1 : 0,
     phase: open ? 'open' : 'ready',
-    category: state.category === ANY || CAT_IDS.has(state.category) ? state.category : ANY,
+    category,
     card,
-    choices: CHOICES.map(c => ({ ...c })),
+    choices,
     favourites,
+    discard,
     remaining,
-    rounds: Number.isFinite(state.rounds) ? state.rounds : 0,
-    skips: Number.isFinite(state.skips) ? state.skips : 0,
+    round,
+    passed,
+    skips: skipsOf(state),
+    points,
+    partnerPoints,
   };
 }
